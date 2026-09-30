@@ -14,6 +14,11 @@ export interface Balance {
   cantidad_gastos: number
   efectivo_final: number
   ingreso_total: number
+  plata_no_cobrada: number
+  helados_no_cobrados: number
+  agua_no_cobrada: number
+  crema_no_cobrada: number
+  cantidad_pedidos_no_cobrados: number
 }
 
 export async function obtenerBalance(

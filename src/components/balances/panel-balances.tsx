@@ -23,6 +23,7 @@ import {
   Receipt,
   Wallet,
   TrendingUp,
+  Clock,
 } from "lucide-react"
 
 type TileColor = "gray" | "red" | "blue" | "green" | "sky" | "amber"
@@ -229,7 +230,7 @@ export function PanelBalances() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <MetricTile
                       label="Ingreso Total"
-                      hint="Efectivo + Transferencia"
+                      hint="Efectivo + Transferencia cobrados"
                       value={formatCurrency(balance.ingreso_total)}
                       icon={<TrendingUp className="h-5 w-5" />}
                       color="green"
@@ -248,7 +249,7 @@ export function PanelBalances() {
 
                 {/* Cantidades */}
                 <section>
-                  <SectionTitle>Helados vendidos</SectionTitle>
+                  <SectionTitle>Helados enviados</SectionTitle>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <MetricTile
                       label="Agua"
@@ -267,7 +268,7 @@ export function PanelBalances() {
 
                 {/* Ingresos brutos */}
                 <section>
-                  <SectionTitle>Ingresos brutos</SectionTitle>
+                  <SectionTitle>Ingresos brutos (cobrados)</SectionTitle>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <MetricTile
                       label="Transferencia"
@@ -280,6 +281,27 @@ export function PanelBalances() {
                       value={formatCurrency(balance.plata_efectivo)}
                       icon={<Banknote className="h-5 w-5" />}
                       color="gray"
+                    />
+                  </div>
+                </section>
+
+                {/* Pedidos enviados sin cobrar */}
+                <section>
+                  <SectionTitle>Pedidos no pagados</SectionTitle>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <MetricTile
+                      label="Plata sin cobrar"
+                      value={formatCurrency(balance.plata_no_cobrada)}
+                      hint={`${balance.cantidad_pedidos_no_cobrados ?? 0} pedidos enviados sin pagar`}
+                      icon={<Clock className="h-5 w-5" />}
+                      color="amber"
+                    />
+                    <MetricTile
+                      label="Helados sin cobrar"
+                      value={balance.helados_no_cobrados}
+                      hint={`${balance.agua_no_cobrada ?? 0} de agua + ${balance.crema_no_cobrada ?? 0} de crema`}
+                      icon={<IceCream className="h-5 w-5" />}
+                      color="amber"
                     />
                   </div>
                 </section>
