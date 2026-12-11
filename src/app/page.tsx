@@ -7,6 +7,7 @@ import { type Conversacion } from '@/lib/conversaciones-utils'
 import { parseAncla, inicioPeriodo, finPeriodo, type Periodo } from '@/lib/periodo-utils'
 import { sesionActual } from '@/lib/auth-rol'
 import { puede } from '@/lib/rol'
+import { botHabilitado } from '@/lib/bot-habilitado'
 
 
 export default async function Home({
@@ -85,8 +86,9 @@ export default async function Home({
     // derivamos qué teléfonos esperan intervención (badge en la tabla). Se trae
     // acá (fuera del cache de getPedidosListado) porque cambia más seguido y no
     // debe quedar pegado a la entrada cacheada de los pedidos.
+    // Sin bot en este deployment (prod) no hay conversaciones que mostrar.
     let conversaciones: Conversacion[] = []
-    if (esAdmin) {
+    if (esAdmin && botHabilitado()) {
         try {
             conversaciones = await getConversacionesRecientes()
         } catch {

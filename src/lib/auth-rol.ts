@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase-server'
 import { normalizarRol, nombreDeMail, puede, type Accion, type Rol } from '@/lib/rol'
+import { botHabilitado, esAccionDelBot } from '@/lib/bot-habilitado'
 
 /**
  * Lectura de la sesión y gates de permiso para el servidor.
@@ -58,5 +59,8 @@ export async function exigirUsuario(): Promise<Sesion> {
 export async function exigirPermiso(accion: Accion): Promise<Sesion> {
     const sesion = await exigirUsuario()
     if (!puede(sesion.rol, accion)) throw new Error('No autorizado')
+    // En un deployment sin bot (prod), chat/modelos/alertas no existen: además de
+    // esconder la UI, el action tampoco responde si alguien lo llama a mano.
+    if (esAccionDelBot(accion) && !botHabilitado()) throw new Error('No disponible en este entorno')
     return sesion
 }

@@ -45,6 +45,8 @@ export const createColumns = (config: {
     /** Mensajero: se sacan la selección y el menú de acciones. El costo de envío
      *  sigue siendo editable — es su única escritura permitida. */
     soloLectura?: boolean
+    /** Deployment con bot (dev/staging): habilita "Abrir chat". En prod no hay chat. */
+    conChat?: boolean
 }): ColumnDef<Pedido>[] => ([
     {
         id: "select",
@@ -403,10 +405,12 @@ export const createColumns = (config: {
                                 Editar
                             </DropdownMenuItem>
 
-                            <DropdownMenuItem onClick={() => config.setChattingOrderId(pedido.id)}>
-                                <MessageCircle className="h-4 w-4 mr-2" />
-                                Abrir chat
-                            </DropdownMenuItem>
+                            {config.conChat && (
+                                <DropdownMenuItem onClick={() => config.setChattingOrderId(pedido.id)}>
+                                    <MessageCircle className="h-4 w-4 mr-2" />
+                                    Abrir chat
+                                </DropdownMenuItem>
+                            )}
 
                             <DropdownMenuItem
                                 onClick={() => {

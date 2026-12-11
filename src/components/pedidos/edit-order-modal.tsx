@@ -14,6 +14,7 @@ import { Logo } from "@/components/ui/logo"
 import { actualizarPedidoCompleto } from "@/lib/actions/pedidos"
 import { isoDesdeFechaEntrega, rangoFechasEntrega } from "@/lib/entrega"
 import { useRouter } from "next/navigation"
+import { botHabilitado } from "@/lib/bot-habilitado"
 
 // Estados que el modal permite ver/elegir. Incluye 'borrador' porque el chat
 // modal edita pedidos todavía en armado (sin él, el Select quedaba vacío y
@@ -413,10 +414,15 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="borrador" className="gap-2 text-amber-700 hover:text-amber-800 hover:bg-amber-50 focus:bg-amber-50 focus:text-amber-800">
-                    <FileText className="inline h-4 w-4 text-amber-500 mx-1" />
-                    Borrador
-                  </SelectItem>
+                  {/* Los borradores los arma el bot: sin bot (prod) la opción no
+                      sirve. Se muestra igual si el pedido YA es borrador, para que
+                      el Select no quede vacío ni pise el estado al guardar. */}
+                  {(botHabilitado() || pedido.estado === "borrador") && (
+                    <SelectItem value="borrador" className="gap-2 text-amber-700 hover:text-amber-800 hover:bg-amber-50 focus:bg-amber-50 focus:text-amber-800">
+                      <FileText className="inline h-4 w-4 text-amber-500 mx-1" />
+                      Borrador
+                    </SelectItem>
+                  )}
                   <SelectItem value="pendiente" className="gap-2 text-gray-700 hover:text-gray-800 hover:bg-gray-50 focus:bg-gray-50 focus:text-gray-800">
                     <Clock className="inline h-4 w-4 text-gray-500 mx-1" />
                     Pendiente

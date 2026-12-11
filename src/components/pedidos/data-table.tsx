@@ -35,6 +35,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation"
 import { EditOrderModal } from "./edit-order-modal"
 import { EditCostoEnvioModal } from "./edit-costo-envio-modal"
 import { ChatModal } from "./chat-modal"
+import { botHabilitado } from "@/lib/bot-habilitado"
 import { claveDiaAR } from "@/lib/zona-horaria"
 import { etiquetaFecha } from "@/lib/fecha-chat"
 
@@ -191,6 +192,7 @@ export function DataTable({
     telefonosAtencion: telefonosAtencionSet,
     telefonosRateLimit: telefonosRateLimitSet,
     soloLectura,
+    conChat: botHabilitado(),
   }), [editingOrderId, editingCostoId, chattingOrderId, handleRowSelect, telefonosAtencionSet, telefonosRateLimitSet, soloLectura])
 
   const router = useRouter()
@@ -561,7 +563,7 @@ export function DataTable({
         />
       )}
 
-      {!soloLectura && chattingOrderId !== null && (
+      {!soloLectura && botHabilitado() && chattingOrderId !== null && (
         <ChatModal
           open={true}
           onOpenChange={(isOpen) => {

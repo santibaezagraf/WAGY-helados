@@ -15,6 +15,7 @@
     "verificar-modelos": "node --env-file=.env.local scripts/verificar-modelos.mjs",
     "minar": "node scripts/minar-expresiones.mjs",
     "update-types": "node scripts/gen-types.mjs",
+    "crons-staging": "node scripts/crons-staging.mjs",
     "update-types:local": "npx supabase gen types typescript --local > src/types/supabase.ts"
   },
   "dependencies": {

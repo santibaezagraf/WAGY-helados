@@ -1,6 +1,7 @@
 import { sesionActual } from '@/lib/auth-rol'
 import { puede } from '@/lib/rol'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { botHabilitado } from '@/lib/bot-habilitado'
 import { Header } from '@/components/ui/header'
 import { getConversacionesRecientes } from '@/lib/actions/mensajes'
 import { getEstadoModelos } from '@/lib/actions/uso-modelo'
@@ -12,6 +13,9 @@ import { PanelModelos } from '@/components/modelos/panel-modelos'
 // de las últimas 2 semanas y los saltos de fallback recientes. Se llega desde el
 // botón del header o clickeando el banner de alerta de fallback.
 export default async function ModelosPage() {
+  // Sin bot en este deployment (prod), la página directamente no existe.
+  if (!botHabilitado()) notFound()
+
   const sesion = await sesionActual()
   if (!sesion) redirect('/login')
   if (!puede(sesion.rol, 'modelos.ver')) redirect('/')

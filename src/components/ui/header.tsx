@@ -22,6 +22,7 @@ import { NotificacionesEntrantes } from "@/components/ui/notificaciones-entrante
 import { AlertaModelo } from "@/components/ui/alerta-modelo"
 import { marcaPendiente, type Conversacion } from "@/lib/conversaciones-utils"
 import { puede, type Rol } from "@/lib/rol"
+import { botHabilitado } from "@/lib/bot-habilitado"
 import type { ContadoresHelados } from "@/lib/data/pedidos-listado"
 import { ContadoresHelado } from "@/components/ui/contadores-helado"
 import { LogOut, UserRound } from "lucide-react"
@@ -40,6 +41,9 @@ interface HeaderProps {
 export function Header({ conversacionesIniciales = [], rol, contadores }: HeaderProps) {
   // Fail-closed: si no llega el rol, se muestra la versión más restringida.
   const esAdmin = puede(rol ?? 'mensajero', 'pedidos.escribir')
+  // Chats, modelos y alertas del bot: solo para admin Y en un deployment con bot
+  // (dev/staging). En prod el bot no corre y esas funciones no sirven.
+  const conBot = esAdmin && botHabilitado()
   const [priceListModalOpen, setPriceListModalOpen] = React.useState(false)
   const [addGastoModalOpen, setAddGastoModalOpen] = React.useState(false)
   // Directorio de conversaciones recientes. El servidor es la fuente de verdad;
@@ -60,8 +64,8 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
   // En vivo: cualquier mensaje nuevo mueve su conversación al frente; si es un
   // media/ubicación de un cliente, además la marca como pendiente.
   React.useEffect(() => {
-    // El mensajero no ve el menú de chats: no tiene sentido abrir el canal.
-    if (!esAdmin) return
+    // Sin menú de chats (mensajero, o deployment sin bot) no se abre el canal.
+    if (!conBot) return
     const supabase = createClient()
     const channel = supabase
       .channel("conversaciones-header")
@@ -135,7 +139,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [esAdmin])
+  }, [conBot])
 
   const pendientes = conversaciones.filter((c) => c.requiereAtencion).length
 
@@ -173,7 +177,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
             {contadores && <ContadoresHelado {...contadores} />}
 
             <div className="flex items-center gap-2">
-              {esAdmin && (
+              {conBot && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -257,6 +261,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
                     <BarChart3 className="h-4 w-4" />
                     <span className="hidden sm:inline">Balances</span>
                   </Button>
+                  {conBot && (
                   <Button
                     size="sm"
                     onClick={() => router.push('/modelos')}
@@ -266,6 +271,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
                     <Cpu className="h-4 w-4" />
                     <span className="hidden sm:inline">Modelos</span>
                   </Button>
+                  )}
                   <Button
                     size="sm"
                     onClick={() => setPriceListModalOpen(true)}
@@ -307,7 +313,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
       </header>
 
       {/* Aviso de ops: el bot cayó al modelo de fallback (429/TPD del primario). */}
-      {esAdmin && <AlertaModelo />}
+      {conBot && <AlertaModelo />}
 
       {esAdmin && (
         <>
@@ -324,7 +330,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
       )}
 
       {/* Chat abierto desde la campana (por teléfono, sin pedido asociado). */}
-      {esAdmin && chatTelefono !== null && (
+      {conBot && chatTelefono !== null && (
         <ChatModal
           open={true}
           onOpenChange={(isOpen) => {
@@ -337,7 +343,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
       {/* Toasts globales de notificaciones entrantes (mensajes de cliente con
           toma humana activa y chat cerrado). Al clickearlos, abren el chat de
           ese teléfono. */}
-      {esAdmin && <NotificacionesEntrantes onAbrirChat={abrirChat} />}
+      {conBot && <NotificacionesEntrantes onAbrirChat={abrirChat} />}
     </>
   )
 }

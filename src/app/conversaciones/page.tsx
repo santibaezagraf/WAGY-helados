@@ -1,6 +1,7 @@
 import { sesionActual } from '@/lib/auth-rol'
 import { puede } from '@/lib/rol'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { botHabilitado } from '@/lib/bot-habilitado'
 import { Header } from '@/components/ui/header'
 import { getConversacionesRecientes } from '@/lib/actions/mensajes'
 import { getInboxConversaciones } from '@/lib/actions/conversaciones'
@@ -12,6 +13,9 @@ import { ConversacionesInbox } from '@/components/conversaciones/conversaciones-
 // Todas / Pendientes / Bloqueadas. Las bloqueadas se pueden desbloquear desde acá
 // aunque el número lleve rato mudo (lo que el menú de 24h no permitía).
 export default async function ConversacionesPage() {
+  // Sin bot en este deployment (prod), la página directamente no existe.
+  if (!botHabilitado()) notFound()
+
   const sesion = await sesionActual()
   if (!sesion) redirect('/login')
   if (!puede(sesion.rol, 'chat.ver')) redirect('/')
