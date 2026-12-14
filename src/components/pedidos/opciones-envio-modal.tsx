@@ -48,7 +48,7 @@ export function OpcionesEnvioModal({ opciones, onClose }: {
         <Dialog open onOpenChange={open => { if (!open && !ocupado) onClose() }}>
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Opciones de envío</DialogTitle>
+                    <DialogTitle>Mensajeros</DialogTitle>
                     <DialogDescription>Para reemplazar a un mensajero, desactivá su opción y creá otra. Los pedidos anteriores conservan la opción asignada.</DialogDescription>
                 </DialogHeader>
 
