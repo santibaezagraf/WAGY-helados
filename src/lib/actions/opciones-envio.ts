@@ -26,8 +26,11 @@ export async function guardarOpcionEnvio(
     const etiqueta = datos.etiqueta.trim()
     const mensajero = datos.mensajero.trim()
     const color = datos.color.toLowerCase()
-    if (!etiqueta || etiqueta.length > 40 || !mensajero || mensajero.length > 100) {
-        return { error: 'Ingresá una etiqueta de hasta 40 caracteres y un mensajero de hasta 100.' }
+    if (!etiqueta || etiqueta.length > 40) {
+        return { error: 'Ingresá una etiqueta de hasta 40 caracteres.' }
+    }
+    if (mensajero.length > 100) {
+        return { error: 'El mensajero puede tener hasta 100 caracteres.' }
     }
     if (!/^#[0-9a-f]{6}$/.test(color)) {
         return { error: 'Elegí un color válido.' }
