@@ -67,7 +67,7 @@ export function OpcionesEnvioModal({ opciones, onClose }: {
                                     <Badge variant="success" style={estiloOpcionEnvio(opcion.color)} className="max-w-full">
                                         <span className="truncate">{opcion.etiqueta}</span>
                                     </Badge>
-                                    <p className="break-words text-sm">{opcion.mensajero}{!opcion.activa && " · Inactiva"}</p>
+                                    <p className="break-words text-sm">{opcion.mensajero || "Sin mensajero asignado"}{!opcion.activa && " · Inactiva"}</p>
                                 </div>
                                 <div className="flex gap-1">
                                     <Button type="button" variant="ghost" size="sm" disabled={ocupado || edicion !== null} onClick={() => { setError(null); setEdicion(opcion) }}>Editar</Button>
@@ -90,7 +90,7 @@ export function OpcionesEnvioModal({ opciones, onClose }: {
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="opcion-envio-mensajero">Mensajero</Label>
-                                <Input id="opcion-envio-mensajero" value={edicion.mensajero} required maxLength={100} onChange={e => setEdicion({ ...edicion, mensajero: e.target.value })} />
+                                <Input id="opcion-envio-mensajero" value={edicion.mensajero} placeholder="Opcional" maxLength={100} onChange={e => setEdicion({ ...edicion, mensajero: e.target.value })} />
                             </div>
                             <div className="flex items-center gap-2">
                                 <Label htmlFor="opcion-envio-color">Color</Label>

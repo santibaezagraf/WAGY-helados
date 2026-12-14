@@ -22,7 +22,7 @@ export function NombreOpcionEnvio({ opcion }: { opcion: OpcionEnvio }) {
     return (
         <span className="inline-flex min-w-0 items-center gap-2">
             <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: opcion.color }} />
-            <span className="truncate">{opcion.etiqueta} · {opcion.mensajero}</span>
+            <span className="truncate">{opcion.etiqueta}{opcion.mensajero && ` · ${opcion.mensajero}`}</span>
         </span>
     )
 }
@@ -50,7 +50,9 @@ export function OpcionesEnMenu({ opciones, seleccionada, alElegir }: {
 
 export function EstadoEnviado({ opcion, asignado }: { opcion?: OpcionEnvio; asignado: boolean }) {
     const [abierto, setAbierto] = useState(false)
-    const detalle = opcion ? `Mensajero: ${opcion.mensajero}` : asignado ? "Datos del mensajero no disponibles" : "Sin mensajero asignado"
+    const detalle = asignado && !opcion
+        ? "Datos del mensajero no disponibles"
+        : opcion?.mensajero ? `Mensajero: ${opcion.mensajero}` : "Sin mensajero asignado"
 
     return (
         <TooltipProvider>
