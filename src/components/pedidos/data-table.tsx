@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { AddOrderModal } from "@/components/pedidos/add-order-modal"
-import { Pedido } from "@/types/pedidos"
+import type { OpcionEnvio, Pedido } from "@/types/pedidos"
 import { crearMensajeWpp } from "@/lib/mensaje-utils"
 import { SelectionBar } from "./selection-bar"
 import { FilterBar } from "./filter-bar"
@@ -100,6 +100,7 @@ interface DataTableProps {
   soloLectura?: boolean,
   /** Última fecha de entrega cargada (ISO): hasta dónde navega el selector. */
   maxFechaEntregaISO?: string | null,
+  opcionesEnvio: OpcionEnvio[] | null,
 }
 
 export function DataTable({
@@ -112,6 +113,7 @@ export function DataTable({
   telefonosRateLimit = [],
   soloLectura = false,
   maxFechaEntregaISO = null,
+  opcionesEnvio,
 }: DataTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -193,7 +195,8 @@ export function DataTable({
     telefonosRateLimit: telefonosRateLimitSet,
     soloLectura,
     conChat: botHabilitado(),
-  }), [editingOrderId, editingCostoId, chattingOrderId, handleRowSelect, telefonosAtencionSet, telefonosRateLimitSet, soloLectura])
+    opcionesEnvio,
+  }), [editingOrderId, editingCostoId, chattingOrderId, handleRowSelect, telefonosAtencionSet, telefonosRateLimitSet, soloLectura, opcionesEnvio])
 
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -358,6 +361,7 @@ export function DataTable({
             table={table}
             generarMensajesWpp={generarMensajesWpp}
             setRowSelection={setRowSelection}
+            opcionesEnvio={opcionesEnvio}
           />
         </div>
       )}
@@ -549,6 +553,7 @@ export function DataTable({
             if (!isOpen) setEditingOrderId(null)
           }}
           pedido={data.find(p => p.id === editingOrderId)!}
+          opcionesEnvio={opcionesEnvio}
         />
       )}
 

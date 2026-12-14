@@ -39,27 +39,43 @@ const supabaseAdmin = createServiceClient<Database>(
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
 )
 
+function patchEstadoPedido(estado: string, nombre: string, opcionEnvioId?: number | null) {
+    return {
+        ...patchConEnviadoCoherente(estado, nombre),
+        ...(estado === 'enviado' && opcionEnvioId != null ? { opcion_envio_id: opcionEnvioId } : {}),
+    }
+}
+
+function errorEstadoPedido(error: { code: string; message: string }) {
+    if (error.code === 'PVE01') {
+        revalidatePath('/')
+        return { success: false as const, error: 'La opción de envío ya no está activa. Elegí otra opción.' }
+    }
+    throw new Error(`Error al actualizar el pedido: ${error.message}`)
+}
+
 /**
  * Actualiza el estado de un pedido individual
  */
 export async function actualizarEstadoPedido(
     id: number,
-    nuevoEstado: string
+    nuevoEstado: string,
+    opcionEnvioId?: number | null,
 ) {
     const sesion = await exigirPermiso('pedidos.escribir')
     const supabase = await createClient()
 
     const { error } = await supabase
         .from("pedidos")
-        .update(patchConEnviadoCoherente(nuevoEstado, sesion.nombre))
+        .update(patchEstadoPedido(nuevoEstado, sesion.nombre, opcionEnvioId))
         .eq("id", id)
 
-    if (error) throw new Error(`Error al actualizar estado: ${error.message}`)
+    if (error) return errorEstadoPedido(error)
 
-    registrarActividad(sesion, 'pedido.estado', { pedidoId: id, detalle: { estado: nuevoEstado } })
+    registrarActividad(sesion, 'pedido.estado', { pedidoId: id, detalle: { estado: nuevoEstado, opcion_envio_id: opcionEnvioId } })
     revalidatePath('/')
     updateTag(PEDIDOS_TAG)
-    return { success: true }
+    return { success: true as const }
 }
 
 /**
@@ -120,6 +136,7 @@ export async function actualizarPedidoCompleto(
         cantidad_crema: number
         metodo_pago: string
         estado: string
+        opcionEnvioId?: number | null
         pagado: boolean
         costo_envio: number
         aclaracion?: string | null
@@ -131,7 +148,7 @@ export async function actualizarPedidoCompleto(
     }
 ) {
     const sesion = await exigirPermiso('pedidos.escribir')
-    const { fecha_entrega, ...resto } = datos
+    const { fecha_entrega, opcionEnvioId, ...resto } = datos
     const entrega = resolverFechaEntrega(fecha_entrega)
     const supabase = await createClient()
 
@@ -148,16 +165,16 @@ export async function actualizarPedidoCompleto(
             observaciones_detalle: null,
             aviso_precio_sobreescrito: false,
             ...(entrega ? { fecha_entrega: entrega } : {}),
-            ...patchConEnviadoCoherente(datos.estado, sesion.nombre),
+            ...patchEstadoPedido(datos.estado, sesion.nombre, opcionEnvioId),
         })
         .eq("id", id)
 
-    if (error) throw new Error(`Error al actualizar pedido: ${error.message}`)
+    if (error) return errorEstadoPedido(error)
 
     registrarActividad(sesion, 'pedido.editar', { pedidoId: id })
     revalidatePath('/')
     updateTag(PEDIDOS_TAG)
-    return { success: true }
+    return { success: true as const }
 }
 
 /**
@@ -165,24 +182,25 @@ export async function actualizarPedidoCompleto(
  */
 export async function actualizarEstadoMasivo(
     ids: number[],
-    nuevoEstado: string
+    nuevoEstado: string,
+    opcionEnvioId?: number | null,
 ) {
-    if (ids.length === 0) return { success: true }
+    if (ids.length === 0) return { success: true as const }
 
     const sesion = await exigirPermiso('pedidos.escribir')
     const supabase = await createClient()
 
     const { error } = await supabase
         .from("pedidos")
-        .update(patchConEnviadoCoherente(nuevoEstado, sesion.nombre))
+        .update(patchEstadoPedido(nuevoEstado, sesion.nombre, opcionEnvioId))
         .in("id", ids)
 
-    if (error) throw new Error(`Error al actualizar estados masivamente: ${error.message}`)
+    if (error) return errorEstadoPedido(error)
 
-    registrarActividad(sesion, 'pedido.estado', { cantidad: ids.length, detalle: { estado: nuevoEstado } })
+    registrarActividad(sesion, 'pedido.estado', { cantidad: ids.length, detalle: { estado: nuevoEstado, opcion_envio_id: opcionEnvioId } })
     revalidatePath('/')
     updateTag(PEDIDOS_TAG)
-    return { success: true }
+    return { success: true as const }
 }
 
 /**

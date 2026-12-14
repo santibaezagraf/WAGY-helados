@@ -2,6 +2,8 @@ import { Tables } from './supabase'
 
 export type Pedido = Tables<'pedidos'>
 
+export type OpcionEnvio = Tables<'opciones_envio'>
+
 // Tipo para insertar un nuevo pedido
 export type PedidoInsert = {
     direccion: string

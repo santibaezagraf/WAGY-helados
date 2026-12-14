@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
-import { Pedido } from "@/types/pedidos"
-import { Table } from "@tanstack/react-table"
+import type { OpcionEnvio, Pedido } from "@/types/pedidos"
+import { Table, type RowSelectionState } from "@tanstack/react-table"
 import { ArrowDown, Check, ChevronDown, Clock, MessageCircle, MessageSquare, Van, WalletMinimal, X } from "lucide-react"
 import * as React from "react"
 import {
@@ -10,27 +10,31 @@ import {
 } from "@/lib/actions/pedidos"
 import { useRouter } from "next/navigation"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../ui/dropdown-menu"
+import { OpcionesEnMenu } from "./opcion-envio"
 
 interface SelectionBarProps {
     selectedRowsCount: number
-    table: Table<any>
+    table: Table<Pedido>
     generarMensajesWpp: () => Promise<void>
-    setRowSelection: (selection: {}) => void
+    setRowSelection: (selection: RowSelectionState) => void
+    opcionesEnvio: OpcionEnvio[] | null
 }
 
 export const SelectionBar = React.memo(function SelectionBar({
     selectedRowsCount,
     table,
     generarMensajesWpp,
-    setRowSelection
+    setRowSelection,
+    opcionesEnvio,
 }: SelectionBarProps) {
 
     const router = useRouter()
 
-    const actualizarEstadoMasivoHandler = React.useCallback(async (nuevoEstado: string) => {
+    const actualizarEstadoMasivoHandler = React.useCallback(async (nuevoEstado: string, opcionEnvioId?: number | null) => {
         const selectedRows = table.getFilteredSelectedRowModel().rows
         const idsAActualizar = selectedRows
-            .filter(row => (row.original as Pedido).estado !== nuevoEstado)
+            .filter(({ original }) => original.estado !== nuevoEstado ||
+                (nuevoEstado === "enviado" && opcionEnvioId != null && original.opcion_envio_id !== opcionEnvioId))
             .map(row => (row.original as Pedido).id)
 
         if (idsAActualizar.length === 0) {
@@ -39,7 +43,11 @@ export const SelectionBar = React.memo(function SelectionBar({
         }
         
         try {
-            await actualizarEstadoMasivo(idsAActualizar, nuevoEstado)
+            const resultado = await actualizarEstadoMasivo(idsAActualizar, nuevoEstado, opcionEnvioId)
+            if (!resultado.success) {
+                alert(resultado.error)
+                return
+            }
             setRowSelection({})
 
         } catch (error) {
@@ -133,13 +141,7 @@ export const SelectionBar = React.memo(function SelectionBar({
                                 <Clock className="h-4 w-4 text-gray-500" />
                                 Pendiente
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
-                                onClick={() => actualizarEstadoMasivoHandler("enviado")}
-                                className="gap-2 text-green-700 hover:text-green-800 hover:bg-green-50 focus:bg-green-50 focus:text-green-800"
-                            >
-                                <Check className="h-4 w-4" />
-                                Enviado
-                            </DropdownMenuItem>
+                            <OpcionesEnMenu opciones={opcionesEnvio} alElegir={id => actualizarEstadoMasivoHandler("enviado", id)} />
                             <DropdownMenuItem 
                                 onClick={() => actualizarEstadoMasivoHandler("cancelado")}
                                 className="gap-2 text-red-700 hover:text-red-800 hover:bg-red-50 focus:bg-red-50 focus:text-red-800"

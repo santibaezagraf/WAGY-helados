@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ColumnDef, Row } from "@tanstack/react-table"
-import { Pedido } from "@/types/pedidos"
+import type { OpcionEnvio, Pedido } from "@/types/pedidos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,9 +25,9 @@ import {
     actualizarPagadoPedido,
     actualizarEnviadoPedido,
 } from "@/lib/actions/pedidos"
-import { useRouter } from "next/navigation"
 import { formatearFechaAR, formatearHoraAR } from "@/lib/zona-horaria"
 import { esPedidoProgramado } from "@/lib/entrega"
+import { EstadoEnviado, OpcionesEnMenu } from "./opcion-envio"
 
 export const createColumns = (config: {
     editingOrderId: number | null
@@ -47,6 +47,7 @@ export const createColumns = (config: {
     soloLectura?: boolean
     /** Deployment con bot (dev/staging): habilita "Abrir chat". En prod no hay chat. */
     conChat?: boolean
+    opcionesEnvio: OpcionEnvio[] | null
 }): ColumnDef<Pedido>[] => ([
     {
         id: "select",
@@ -186,10 +187,12 @@ export const createColumns = (config: {
         header: "Estado",
         cell: ({ row }) => {
             const estado = row.getValue("estado") as string
-            const variant = 
-                    estado === "enviado" ? "success" :
-                    estado === "pendiente" ? "secondary" :
-                    "destructive"
+            if (estado === "enviado") {
+                const id = row.original.opcion_envio_id
+                const opcion = config.opcionesEnvio?.find(opcion => opcion.id === id)
+                return <EstadoEnviado opcion={opcion} asignado={id != null} />
+            }
+            const variant = estado === "pendiente" ? "secondary" : "destructive"
             
             return (
                 <Badge variant={variant} className="capitalize">
@@ -356,19 +359,22 @@ export const createColumns = (config: {
         id: "actions",
         cell: ({ row }) => {
             const pedido = row.original
-            const router = useRouter()
 
-            const actualizarEstado = React.useCallback(async (nuevoEstado: string) => {
+            // Funciones planas, no hooks: esta celda no es un componente (TanStack
+            // la llama como función) y los useCallback/useRouter que había acá
+            // violaban las reglas de hooks sin memoizar nada útil.
+            const actualizarEstado = async (nuevoEstado: string, opcionEnvioId?: number | null) => {
                 try {
-                    await actualizarEstadoPedido(pedido.id, nuevoEstado)
+                    const resultado = await actualizarEstadoPedido(pedido.id, nuevoEstado, opcionEnvioId)
+                    if (!resultado.success) alert(resultado.error)
 
                 } catch (error) {
                     console.error(error)
                     alert("Error al actualizar el estado")
                 }
-            }, [pedido.id, router])
+            }
 
-            const actualizarPagado = React.useCallback(async (pagado: boolean) => {
+            const actualizarPagado = async (pagado: boolean) => {
                 try {
                     await actualizarPagadoPedido(pedido.id, pagado)
 
@@ -376,9 +382,9 @@ export const createColumns = (config: {
                     console.error(error)
                     alert("Error al actualizar el estado de pago")
                 }
-            }, [pedido.id, router])
+            }
 
-            const actualizarEnviado = React.useCallback(async (enviado: boolean) => {
+            const actualizarEnviado = async (enviado: boolean) => {
                 try {
                     await actualizarEnviadoPedido(pedido.id, enviado)
 
@@ -386,7 +392,7 @@ export const createColumns = (config: {
                     console.error(error)
                     alert("Error al actualizar el estado de envío")
                 }
-            }, [pedido.id, router])
+            }
 
             return (
                 <>
@@ -436,14 +442,11 @@ export const createColumns = (config: {
                                         <Clock className="h-4 w-4 text-gray-500" />
                                         Pendiente
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                        onClick={() => actualizarEstado("enviado")}
-                                        disabled={pedido.estado === "enviado"}
-                                        className={`gap-2 text-green-700 hover:text-green-800 hover:bg-green-50 focus:bg-green-50 focus:text-green-800 data-[disabled]:bg-green-50`}
-                                    >
-                                        <Check className="h-4 w-4" />
-                                        Enviado
-                                    </DropdownMenuItem>
+                                    <OpcionesEnMenu
+                                        opciones={config.opcionesEnvio}
+                                        seleccionada={pedido.estado === "enviado" ? pedido.opcion_envio_id : undefined}
+                                        alElegir={id => actualizarEstado("enviado", id)}
+                                    />
                                     <DropdownMenuItem
                                         onClick={() => actualizarEstado("cancelado")}
                                         disabled={pedido.estado === "cancelado"}

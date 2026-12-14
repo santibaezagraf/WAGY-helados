@@ -3,9 +3,10 @@
 import { Logo } from "@/components/ui/logo"
 import { Button } from "@/components/ui/button"
 import { PriceListModal } from "@/components/pedidos/price-list-modal"
+import { OpcionesEnvioModal } from "@/components/pedidos/opciones-envio-modal"
 import { AddGastoModal } from "@/components/gastos/add-gasto-modal"
 import * as React from "react"
-import { Tags, BarChart3, Receipt, MessageCircle, ShieldAlert, Cpu } from "lucide-react"
+import { Tags, BarChart3, Receipt, MessageCircle, ShieldAlert, Cpu, Truck } from "lucide-react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase-client"
@@ -24,6 +25,7 @@ import { marcaPendiente, type Conversacion } from "@/lib/conversaciones-utils"
 import { puede, type Rol } from "@/lib/rol"
 import { botHabilitado } from "@/lib/bot-habilitado"
 import type { ContadoresHelados } from "@/lib/data/pedidos-listado"
+import type { OpcionEnvio } from "@/types/pedidos"
 import { ContadoresHelado } from "@/components/ui/contadores-helado"
 import { LogOut, UserRound } from "lucide-react"
 
@@ -36,15 +38,18 @@ interface HeaderProps {
   /** Contadores de helados del período. Solo los pasa el dashboard (`/`), que es
    *  la única página con contexto de filtros; en el resto no se muestran. */
   contadores?: ContadoresHelados
+  opcionesEnvio?: OpcionEnvio[] | null
 }
 
-export function Header({ conversacionesIniciales = [], rol, contadores }: HeaderProps) {
+export function Header({ conversacionesIniciales = [], rol, contadores, opcionesEnvio }: HeaderProps) {
   // Fail-closed: si no llega el rol, se muestra la versión más restringida.
   const esAdmin = puede(rol ?? 'mensajero', 'pedidos.escribir')
+  const puedeConfigurarEnvios = puede(rol ?? 'mensajero', 'opciones-envio.escribir')
   // Chats, modelos y alertas del bot: solo para admin Y en un deployment con bot
   // (dev/staging). En prod el bot no corre y esas funciones no sirven.
   const conBot = esAdmin && botHabilitado()
   const [priceListModalOpen, setPriceListModalOpen] = React.useState(false)
+  const [opcionesEnvioOpen, setOpcionesEnvioOpen] = React.useState(false)
   const [addGastoModalOpen, setAddGastoModalOpen] = React.useState(false)
   // Directorio de conversaciones recientes. El servidor es la fuente de verdad;
   // Realtime mueve al frente la que recibe actividad. Abrir un chat NO lo saca:
@@ -156,7 +161,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
     <>
       <header className="shrink-0 bg-cyan-600 border-b-2 border-cyan-300 shadow-sm">
         <div className="px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 py-2">
+          <div className={`flex items-center justify-between gap-3 py-2${opcionesEnvio !== undefined ? " flex-wrap lg:flex-nowrap" : ""}`}>
             {esRutaConVolver ? (
               <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                 <Logo size="sm" />
@@ -176,7 +181,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
             {/* Contadores del período: solo el dashboard los pasa. */}
             {contadores && <ContadoresHelado {...contadores} />}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               {conBot && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -283,6 +288,17 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
                   </Button>
                 </>
               )}
+              {puedeConfigurarEnvios && opcionesEnvio !== undefined && (
+                <Button
+                  size="sm"
+                  onClick={() => setOpcionesEnvioOpen(true)}
+                  className="gap-2 bg-white text-cyan-600 hover:bg-slate-100 font-medium"
+                  aria-label="Opciones de envío"
+                >
+                  <Truck className="h-4 w-4" />
+                  <span className="hidden sm:inline">Envíos</span>
+                </Button>
+              )}
               {/* Perfil y salir: los dos roles. Sin logout, un dispositivo que
                   quedó logueado como mensajero no se puede volver a usar. */}
               <Button
@@ -327,6 +343,10 @@ export function Header({ conversacionesIniciales = [], rol, contadores }: Header
             onOpenChange={setAddGastoModalOpen}
           />
         </>
+      )}
+
+      {puedeConfigurarEnvios && opcionesEnvioOpen && opcionesEnvio !== undefined && (
+        <OpcionesEnvioModal opciones={opcionesEnvio} onClose={() => setOpcionesEnvioOpen(false)} />
       )}
 
       {/* Chat abierto desde la campana (por teléfono, sin pedido asociado). */}
