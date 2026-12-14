@@ -3,6 +3,7 @@ import { DataTable } from '@/components/pedidos/data-table'
 import { Header } from '@/components/ui/header'
 import { getPedidosListado, getContadoresHelados, getMaxFechaEntrega } from '@/lib/data/pedidos-listado'
 import { getConversacionesRecientes } from '@/lib/actions/mensajes'
+import { getOpcionesEnvio } from '@/lib/actions/opciones-envio'
 import { type Conversacion } from '@/lib/conversaciones-utils'
 import { parseAncla, inicioPeriodo, finPeriodo, type Periodo } from '@/lib/periodo-utils'
 import { sesionActual } from '@/lib/auth-rol'
@@ -99,17 +100,13 @@ export default async function Home({
     // Contadores del período, sobre TODO el conjunto filtrado (no la página).
     // Sin los toggles pagado/mensaje_enviado: filtrar por `mensaje_enviado`
     // dejaría uno de los buckets siempre en cero. Ver getContadoresHelados.
-    const contadores = await getContadoresHelados({
-        estado,
-        direccion,
-        telefono,
-        fechaDesdeISO,
-        fechaHastaISO,
-    })
-
     // Hasta dónde deja avanzar el navegador temporal: con pedidos programados el
     // futuro ya no está vacío y el tope no puede ser "hoy".
-    const maxFechaEntregaISO = await getMaxFechaEntrega()
+    const [contadores, maxFechaEntregaISO, opcionesEnvio] = await Promise.all([
+        getContadoresHelados({ estado, direccion, telefono, fechaDesdeISO, fechaHastaISO }),
+        getMaxFechaEntrega(),
+        getOpcionesEnvio(),
+    ])
     const telefonosRequierenAtencion = conversaciones
         .filter((c) => c.requiereAtencion)
         .map((c) => c.telefono)
@@ -121,7 +118,7 @@ export default async function Home({
 
     return (
         <div className="flex min-h-screen flex-col">
-            <Header conversacionesIniciales={conversaciones} rol={sesion.rol} contadores={contadores} />
+            <Header conversacionesIniciales={conversaciones} rol={sesion.rol} contadores={contadores} opcionesEnvio={opcionesEnvio} />
             <main className="flex flex-1 flex-col px-3 py-3 sm:px-5 lg:px-6 bg-slate-50">
                 <DataTable
                     data={pedidos || []}
@@ -133,6 +130,7 @@ export default async function Home({
                     telefonosRateLimit={telefonosRateLimit}
                     soloLectura={!esAdmin}
                     maxFechaEntregaISO={maxFechaEntregaISO}
+                    opcionesEnvio={opcionesEnvio}
                 />
             </main>
         </div>

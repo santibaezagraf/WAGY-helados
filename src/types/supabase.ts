@@ -215,6 +215,30 @@ export type Database = {
         }
         Relationships: []
       }
+      opciones_envio: {
+        Row: {
+          activa: boolean
+          color: string
+          etiqueta: string
+          id: number
+          mensajero: string
+        }
+        Insert: {
+          activa?: boolean
+          color: string
+          etiqueta: string
+          id?: never
+          mensajero: string
+        }
+        Update: {
+          activa?: boolean
+          color?: string
+          etiqueta?: string
+          id?: never
+          mensajero?: string
+        }
+        Relationships: []
+      }
       pedidos: {
         Row: {
           aclaracion: string | null
@@ -242,6 +266,7 @@ export type Database = {
           monto_total_crema: number | null
           observaciones: string | null
           observaciones_detalle: Json | null
+          opcion_envio_id: number | null
           pagado: boolean | null
           precio_total: number | null
           precio_unitario_agua: number | null
@@ -277,6 +302,7 @@ export type Database = {
           monto_total_crema?: number | null
           observaciones?: string | null
           observaciones_detalle?: Json | null
+          opcion_envio_id?: number | null
           pagado?: boolean | null
           precio_total?: number | null
           precio_unitario_agua?: number | null
@@ -312,6 +338,7 @@ export type Database = {
           monto_total_crema?: number | null
           observaciones?: string | null
           observaciones_detalle?: Json | null
+          opcion_envio_id?: number | null
           pagado?: boolean | null
           precio_total?: number | null
           precio_unitario_agua?: number | null
@@ -321,7 +348,15 @@ export type Database = {
           telefono?: string
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pedidos_opcion_envio_id_fkey"
+            columns: ["opcion_envio_id"]
+            isOneToOne: false
+            referencedRelation: "opciones_envio"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reglas_precios: {
         Row: {

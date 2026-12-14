@@ -6,31 +6,43 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { createClient } from "@/lib/supabase-client"
-import { Pedido } from "@/types/pedidos"
+import type { OpcionEnvio, Pedido } from "@/types/pedidos"
 import { Check, Clock, X, IceCream, Droplet, Banknote, CreditCard, FileText } from "lucide-react"
 import { calcularPreciosUnitarios, obtenerReglasListaActiva, ReglaPrecios } from "@/lib/precio-utils"
 import { Logo } from "@/components/ui/logo"
 import { actualizarPedidoCompleto } from "@/lib/actions/pedidos"
+import { getOpcionesEnvio } from "@/lib/actions/opciones-envio"
 import { isoDesdeFechaEntrega, rangoFechasEntrega } from "@/lib/entrega"
-import { useRouter } from "next/navigation"
 import { botHabilitado } from "@/lib/bot-habilitado"
-
-// Estados que el modal permite ver/elegir. Incluye 'borrador' porque el chat
-// modal edita pedidos todavía en armado (sin él, el Select quedaba vacío y
-// guardar pisaba el estado del borrador).
-type EstadoEditable = "borrador" | "pendiente" | "enviado" | "cancelado"
+import { NombreOpcionEnvio } from "./opcion-envio"
 
 interface EditOrderModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   pedido: Pedido
+  opcionesEnvio?: OpcionEnvio[] | null
   /** Avisa al llamador que se guardó (p.ej. el chat modal refresca su panel). */
   onSaved?: () => void
 }
 
-export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrderModalProps) {
+export function EditOrderModal({ open, onOpenChange, pedido, opcionesEnvio, onSaved }: EditOrderModalProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const estadoOriginal = pedido.estado === "enviado" && pedido.opcion_envio_id != null
+    ? `enviado:${pedido.opcion_envio_id}`
+    : pedido.estado
+  const [opcionesDesdeChat, setOpcionesDesdeChat] = React.useState<OpcionEnvio[] | null>(null)
+  const catalogoEnvio = opcionesEnvio === undefined ? opcionesDesdeChat : opcionesEnvio
+  const opcionesActivas = catalogoEnvio?.filter(opcion => opcion.activa) ?? []
+  const opcionOriginal = catalogoEnvio?.find(opcion => opcion.id === pedido.opcion_envio_id)
+
+  React.useEffect(() => {
+    if (!open || opcionesEnvio !== undefined) return
+    let vigente = true
+    getOpcionesEnvio()
+      .then(opciones => { if (vigente) setOpcionesDesdeChat(opciones) })
+      .catch(error => { console.error("Error al obtener opciones de envío:", error) })
+    return () => { vigente = false }
+  }, [open, opcionesEnvio])
   
   // Estados con valores iniciales del pedido
   const [cantidadCremaStr, setCantidadCremaStr] = React.useState<string>("")
@@ -56,13 +68,11 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
   const [totalCremaEditado, setTotalCremaEditado] = React.useState<boolean>(false)
   const [totalAguaManualStr, setTotalAguaManualStr] = React.useState<string>("")
   const [totalCremaManualStr, setTotalCremaManualStr] = React.useState<string>("")
-  const [estado, setEstado] = React.useState<EstadoEditable>("pendiente")
+  const [estado, setEstado] = React.useState(estadoOriginal)
   const [pagado, setPagado] = React.useState(false)
 
   // Estado para las reglas de precios
   const [reglas, setReglas] = React.useState<ReglaPrecios[]>([])
-
-  const router = useRouter()
 
   // Actualizar estados cuando cambia el pedido o se abre el modal
   React.useEffect(() => {
@@ -82,7 +92,7 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
       setPrecioUnitarioCrema(pedido.precio_unitario_crema)
       setTotalAguaManualStr(pedido.monto_total_agua?.toString() || "")
       setTotalCremaManualStr(pedido.monto_total_crema?.toString() || "")
-      setEstado(pedido.estado as EstadoEditable)
+      setEstado(estadoOriginal)
       setPagado(pedido.pagado || false)
       setTotalAguaEditado(true)
       setTotalCremaEditado(true)
@@ -100,7 +110,7 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
       cargarReglas()
 
     } else return
-  }, [pedido, open])
+  }, [pedido, open, estadoOriginal])
 
   const cantidadCrema = parseInt(cantidadCremaStr) || 0
   const cantidadAgua = parseInt(cantidadAguaStr) || 0
@@ -149,13 +159,17 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
     setIsSubmitting(true)
 
     try {
-      await actualizarPedidoCompleto(pedido.id, {
+      const [estadoPedido, opcionId] = estado.split(":")
+      const resultado = await actualizarPedidoCompleto(pedido.id, {
         direccion,
         telefono,
         cantidad_agua: cantidadAgua,
         cantidad_crema: cantidadCrema,
         metodo_pago: metodoPago,
-        estado,
+        estado: estadoPedido,
+        opcionEnvioId: estadoPedido === "enviado" && estado !== estadoOriginal
+          ? (opcionId ? Number(opcionId) : null)
+          : undefined,
         pagado,
         costo_envio: costoEnvio,
         aclaracion: aclaracion || null,
@@ -165,6 +179,12 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
         // Solo si se tocó: ver el comentario de fechaEntregaOriginal.
         fecha_entrega: fechaEntrega !== fechaEntregaOriginal ? fechaEntrega : null,
       })
+      if (!resultado.success) {
+        if (opcionesEnvio === undefined) setOpcionesDesdeChat(await getOpcionesEnvio())
+        setEstado(estadoOriginal)
+        alert(resultado.error)
+        return
+      }
       onSaved?.()
       onOpenChange(false)
 
@@ -174,7 +194,7 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
     } finally {
       setIsSubmitting(false)
     }
-  }, [pedido.id, direccion, telefono, cantidadAgua, cantidadCrema, metodoPago, estado, pagado, costoEnvio, aclaracion, observaciones, totalAgua, totalCrema, fechaEntrega, fechaEntregaOriginal, onOpenChange, onSaved, router])
+  }, [pedido.id, direccion, telefono, cantidadAgua, cantidadCrema, metodoPago, estado, estadoOriginal, opcionesEnvio, pagado, costoEnvio, aclaracion, observaciones, totalAgua, totalCrema, fechaEntrega, fechaEntregaOriginal, onOpenChange, onSaved])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -409,8 +429,8 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
               <Label htmlFor="estado" className="text-base font-semibold">
                 Estado
               </Label>
-              <Select value={estado} onValueChange={(value: EstadoEditable) => setEstado(value)}>
-                <SelectTrigger className="h-12 text-base">
+              <Select value={estado} onValueChange={setEstado}>
+                <SelectTrigger id="estado" className="h-12 text-base">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -427,10 +447,22 @@ export function EditOrderModal({ open, onOpenChange, pedido, onSaved }: EditOrde
                     <Clock className="inline h-4 w-4 text-gray-500 mx-1" />
                     Pendiente
                   </SelectItem>
-                  <SelectItem value="enviado" className="gap-2 text-green-700 hover:text-green-800 hover:bg-green-50 focus:bg-green-50 focus:text-green-800">
-                    <Check className="inline h-4 w-4 mx-1 text-green-500" />
-                    Enviado
-                </SelectItem>
+                  {(estadoOriginal === "enviado" || (catalogoEnvio !== null && opcionesActivas.length === 0 && pedido.estado !== "enviado")) && (
+                    <SelectItem value="enviado" className="gap-2 text-green-700">
+                      <Check className="inline h-4 w-4 mx-1 text-green-500" />
+                      Enviado
+                    </SelectItem>
+                  )}
+                  {pedido.estado === "enviado" && pedido.opcion_envio_id != null && !opcionOriginal?.activa && (
+                    <SelectItem value={estadoOriginal}>
+                      {opcionOriginal ? <><NombreOpcionEnvio opcion={opcionOriginal} /> (inactiva)</> : "Enviado"}
+                    </SelectItem>
+                  )}
+                  {opcionesActivas.map(opcion => (
+                    <SelectItem key={opcion.id} value={`enviado:${opcion.id}`}>
+                      <NombreOpcionEnvio opcion={opcion} />
+                    </SelectItem>
+                  ))}
                   <SelectItem value="cancelado" className="gap-2 text-red-700 hover:text-red-800 hover:bg-red-50 focus:bg-red-50 focus:text-red-800">
                     <X className="inline h-4 w-4 mx-1" />
                     Cancelado

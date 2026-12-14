@@ -60,6 +60,7 @@ export type Accion =
     | 'envio.escribir'
     | 'gastos.escribir'
     | 'precios.escribir'
+    | 'opciones-envio.escribir'
     | 'chat.escribir'
     | 'chat.moderar'
     | 'alertas.resolver'
@@ -88,6 +89,7 @@ const PERMISOS: Record<Accion, readonly Rol[]> = {
     'pedidos.escribir': ['admin'],
     'gastos.escribir': ['admin'],
     'precios.escribir': ['admin'],
+    'opciones-envio.escribir': ['admin'],
     'chat.escribir': ['admin'],
     'chat.moderar': ['admin'],
     'alertas.resolver': ['admin'],

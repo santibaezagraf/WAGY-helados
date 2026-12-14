@@ -60,7 +60,7 @@ describe('rolDeUser', () => {
 describe('puede', () => {
     const TODAS: Accion[] = [
         'pedidos.ver', 'balances.ver', 'modelos.ver', 'chat.ver', 'actividad.ver',
-        'pedidos.escribir', 'envio.escribir', 'gastos.escribir', 'precios.escribir',
+        'pedidos.escribir', 'envio.escribir', 'gastos.escribir', 'precios.escribir', 'opciones-envio.escribir',
         'chat.escribir', 'chat.moderar', 'alertas.resolver', 'perfil.editar',
     ]
 
