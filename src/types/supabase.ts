@@ -473,15 +473,15 @@ export type Database = {
           cantidad_pedidos_no_cobrados: number
           costo_envio_total: number
           crema_no_cobrada: number
-          efectivo_final: number
+          ganancia_neta: number
           helados_no_cobrados: number
-          ingreso_total: number
-          plata_efectivo: number
           plata_no_cobrada: number
-          plata_transferencia: number
           total_agua: number
           total_crema: number
           total_gastos: number
+          venta_efectivo: number
+          venta_total: number
+          venta_transferencia: number
         }[]
       }
       obtener_contadores_helados: {

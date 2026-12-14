@@ -6,14 +6,18 @@ import { exigirPermiso } from "@/lib/auth-rol"
 export interface Balance {
   total_agua: number
   total_crema: number
-  plata_transferencia: number
-  plata_efectivo: number
+  /** Enviados por transferencia, cobrados o no. */
+  venta_transferencia: number
+  /** Enviados en efectivo, cobrados o no. */
+  venta_efectivo: number
+  /** Todos los enviados del período, cobrados o no. */
+  venta_total: number
   costo_envio_total: number
   cantidad_envios: number
   total_gastos: number
   cantidad_gastos: number
-  efectivo_final: number
-  ingreso_total: number
+  /** venta_total − envíos − gastos. */
+  ganancia_neta: number
   plata_no_cobrada: number
   helados_no_cobrados: number
   agua_no_cobrada: number
