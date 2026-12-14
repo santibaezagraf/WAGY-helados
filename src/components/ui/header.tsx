@@ -293,10 +293,10 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
                   size="sm"
                   onClick={() => setOpcionesEnvioOpen(true)}
                   className="gap-2 bg-white text-cyan-600 hover:bg-slate-100 font-medium"
-                  aria-label="Opciones de envío"
+                  aria-label="Mensajeros"
                 >
                   <Truck className="h-4 w-4" />
-                  <span className="hidden sm:inline">Envíos</span>
+                  <span className="hidden sm:inline">Mensajeros</span>
                 </Button>
               )}
               {/* Perfil y salir: los dos roles. Sin logout, un dispositivo que
