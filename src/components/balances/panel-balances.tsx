@@ -5,6 +5,7 @@ import Link from "next/link"
 import { obtenerBalance, Balance } from "@/lib/actions/balances"
 import { EliminarGasto, ObtenerGastos, type Gasto } from "@/lib/actions/gastos"
 import { DateRangeSelector } from "@/components/balances/date-range-selector"
+import { textoHeladosSinCobrar, textoPedidosSinPagar } from "@/lib/balance-texto"
 import { inicioDelDiaAR, sumarDiasAR, claveDiaAR, formatearFechaAR, formatearHoraAR } from "@/lib/zona-horaria"
 import { Button } from "@/components/ui/button"
 import { Header } from "@/components/ui/header"
@@ -224,22 +225,22 @@ export function PanelBalances() {
               </div>
             ) : balance ? (
               <div className="space-y-6">
-                {/* Totales destacados */}
+                {/* Venta total — sola en su fila */}
                 <section>
                   <SectionTitle>Totales</SectionTitle>
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-4">
                     <MetricTile
-                      label="Ingreso Total"
-                      hint="Efectivo + Transferencia cobrados"
-                      value={formatCurrency(balance.ingreso_total)}
+                      label="Venta total"
+                      hint="Todos los pedidos enviados, cobrados o no"
+                      value={formatCurrency(balance.venta_total)}
                       icon={<TrendingUp className="h-5 w-5" />}
                       color="green"
                       size="lg"
                     />
                     <MetricTile
-                      label="Efectivo Final"
-                      hint="Efectivo bruto − envíos − gastos"
-                      value={formatCurrency(balance.efectivo_final)}
+                      label="Ganancia neta"
+                      hint="Venta total − envíos − gastos"
+                      value={formatCurrency(balance.ganancia_neta)}
                       icon={<Wallet className="h-5 w-5" />}
                       color="blue"
                       size="lg"
@@ -247,61 +248,21 @@ export function PanelBalances() {
                   </div>
                 </section>
 
-                {/* Cantidades */}
-                <section>
-                  <SectionTitle>Helados enviados</SectionTitle>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <MetricTile
-                      label="Agua"
-                      value={balance.total_agua}
-                      icon={<IceCream2 className="h-5 w-5" />}
-                      color="sky"
-                    />
-                    <MetricTile
-                      label="Crema"
-                      value={balance.total_crema}
-                      icon={<IceCream className="h-5 w-5" />}
-                      color="amber"
-                    />
-                  </div>
-                </section>
-
                 {/* Ingresos brutos */}
                 <section>
-                  <SectionTitle>Ingresos brutos (cobrados)</SectionTitle>
+                  <SectionTitle>Ingresos brutos (incluye lo no cobrado)</SectionTitle>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <MetricTile
                       label="Transferencia"
-                      value={formatCurrency(balance.plata_transferencia)}
+                      value={formatCurrency(balance.venta_transferencia)}
                       icon={<CreditCard className="h-5 w-5" />}
                       color="gray"
                     />
                     <MetricTile
                       label="Efectivo"
-                      value={formatCurrency(balance.plata_efectivo)}
+                      value={formatCurrency(balance.venta_efectivo)}
                       icon={<Banknote className="h-5 w-5" />}
                       color="gray"
-                    />
-                  </div>
-                </section>
-
-                {/* Pedidos enviados sin cobrar */}
-                <section>
-                  <SectionTitle>Pedidos no pagados</SectionTitle>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <MetricTile
-                      label="Plata sin cobrar"
-                      value={formatCurrency(balance.plata_no_cobrada)}
-                      hint={`${balance.cantidad_pedidos_no_cobrados ?? 0} pedidos enviados sin pagar`}
-                      icon={<Clock className="h-5 w-5" />}
-                      color="amber"
-                    />
-                    <MetricTile
-                      label="Helados sin cobrar"
-                      value={balance.helados_no_cobrados}
-                      hint={`${balance.agua_no_cobrada ?? 0} de agua + ${balance.crema_no_cobrada ?? 0} de crema`}
-                      icon={<IceCream className="h-5 w-5" />}
-                      color="amber"
                     />
                   </div>
                 </section>
@@ -378,6 +339,46 @@ export function PanelBalances() {
                         </div>
                       )}
                     </MetricTile>
+                  </div>
+                </section>
+
+                {/* Pedidos enviados sin cobrar */}
+                <section>
+                  <SectionTitle>Pedidos no pagados</SectionTitle>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <MetricTile
+                      label="Plata sin cobrar"
+                      value={formatCurrency(balance.plata_no_cobrada)}
+                      hint={textoPedidosSinPagar(balance.cantidad_pedidos_no_cobrados)}
+                      icon={<Clock className="h-5 w-5" />}
+                      color="amber"
+                    />
+                    <MetricTile
+                      label="Helados sin cobrar"
+                      value={balance.helados_no_cobrados}
+                      hint={textoHeladosSinCobrar(balance.agua_no_cobrada, balance.crema_no_cobrada, balance.cantidad_pedidos_no_cobrados)}
+                      icon={<IceCream className="h-5 w-5" />}
+                      color="amber"
+                    />
+                  </div>
+                </section>
+
+                {/* Cantidades */}
+                <section>
+                  <SectionTitle>Helados enviados</SectionTitle>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <MetricTile
+                      label="Agua"
+                      value={balance.total_agua}
+                      icon={<IceCream2 className="h-5 w-5" />}
+                      color="sky"
+                    />
+                    <MetricTile
+                      label="Crema"
+                      value={balance.total_crema}
+                      icon={<IceCream className="h-5 w-5" />}
+                      color="amber"
+                    />
                   </div>
                 </section>
               </div>
