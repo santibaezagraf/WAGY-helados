@@ -24,3 +24,15 @@ export function textoPedidosSinPagar(pedidos: number | null | undefined): string
   const n = pedidos ?? 0
   return n === 1 ? "1 pedido enviado sin pagar" : `${n} pedidos enviados sin pagar`
 }
+
+/** "1 envío" / "3 envíos". */
+export function textoCantidadEnvios(envios: number | null | undefined): string {
+  const n = envios ?? 0
+  return `${n} ${n === 1 ? "envío" : "envíos"}`
+}
+
+/** "1 gasto" / "3 gastos". */
+export function textoCantidadGastos(gastos: number | null | undefined): string {
+  const n = gastos ?? 0
+  return `${n} ${n === 1 ? "gasto" : "gastos"}`
+}
