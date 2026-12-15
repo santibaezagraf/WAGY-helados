@@ -74,10 +74,20 @@ const ESTILOS = `
   .wagy-foto{transition:transform .3s ease}
   .wagy-foto:hover{transform:rotate(0deg) scale(1.05)!important}
 }
+/* Recorta la cinta solo a los costados: la sombra de las fotos sigue hacia
+   abajo en vez de cortarse en una línea recta. */
+.wagy-cinta{overflow-x:clip;overflow-y:visible}
+/* Sombra difusa debajo de la cinta: arranca a media altura de las fotos, toma
+   cuerpo debajo de ellas y se apaga justo donde termina la banda blanca (el
+   bottom negativo es el padding inferior de la sección), así no llega al azul. */
+.wagy-difuminado{position:absolute;left:0;right:0;top:50%;bottom:-52px;z-index:-1;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(18,44,84,0) 0%,rgba(18,44,84,.07) 60%,rgba(18,44,84,0) 100%)}
+@media (min-width:768px){.wagy-difuminado{bottom:-76px}}
 @media (prefers-reduced-motion:reduce){
   .wagy-landing *{animation:none!important;transition:none!important}
   .wagy-escribiendo,.wagy-dup{display:none!important}
-  .wagy-cinta{overflow-x:auto!important}
+  .wagy-cinta{overflow-x:auto!important;overflow-y:hidden!important;padding-bottom:44px!important}
+  .wagy-difuminado{display:none!important}
 }
 `;
 
@@ -382,7 +392,8 @@ function CintaFotos() {
     ));
 
   return (
-    <div className="wagy-cinta relative z-[2] -mx-[18px] mt-[26px] overflow-hidden pb-[18px] pt-2.5 md:-mx-10 md:mt-10 md:pb-[22px] md:pt-3.5">
+    <div className="wagy-cinta relative z-[2] -mx-[18px] mt-[26px] pb-[18px] pt-2.5 md:-mx-10 md:mt-10 md:pb-[22px] md:pt-3.5">
+      <div aria-hidden className="wagy-difuminado" />
       <div className="wagy-pista flex w-max gap-4 pl-4 md:gap-7 md:pl-7">
         {tanda(false)}
         {tanda(true)}
