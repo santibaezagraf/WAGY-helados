@@ -36,8 +36,9 @@ export const ENTREGA = {
 } as const;
 
 export const CONTACTO = {
-  // Número del bot en formato internacional wa.me (con el 9 de móvil AR).
-  whatsapp: '5493442689781',
+  // Número al que llevan los botones "Pedir por WhatsApp" de la landing, en
+  // formato internacional wa.me (con el 9 de móvil AR): +54 9 3442 31-8170.
+  whatsapp: '5493442318170',
   // Mensaje precargado al abrir el chat desde la landing.
   mensajeInicial: '¡Hola! Vi la página de precios y quiero hacer un pedido 🍦',
   instagram: 'https://www.instagram.com/wagyhelados/',
