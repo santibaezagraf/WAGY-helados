@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { textoCantidadPedidos, textoHeladosSinCobrar, textoPedidosSinPagar } from "./balance-texto"
+import {
+  textoCantidadEnvios,
+  textoCantidadGastos,
+  textoCantidadPedidos,
+  textoHeladosSinCobrar,
+  textoPedidosSinPagar,
+} from "./balance-texto"
 
 describe("textoCantidadPedidos", () => {
   it("singular solo con 1", () => {
@@ -28,5 +34,16 @@ describe("textoPedidosSinPagar", () => {
     expect(textoPedidosSinPagar(1)).toBe("1 pedido enviado sin pagar")
     expect(textoPedidosSinPagar(3)).toBe("3 pedidos enviados sin pagar")
     expect(textoPedidosSinPagar(null)).toBe("0 pedidos enviados sin pagar")
+  })
+})
+
+describe("textoCantidadEnvios / textoCantidadGastos", () => {
+  it("singular solo con 1", () => {
+    expect(textoCantidadEnvios(1)).toBe("1 envío")
+    expect(textoCantidadEnvios(12)).toBe("12 envíos")
+    expect(textoCantidadEnvios(null)).toBe("0 envíos")
+    expect(textoCantidadGastos(1)).toBe("1 gasto")
+    expect(textoCantidadGastos(4)).toBe("4 gastos")
+    expect(textoCantidadGastos(undefined)).toBe("0 gastos")
   })
 })

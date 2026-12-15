@@ -5,7 +5,7 @@ import Link from "next/link"
 import { obtenerBalance, Balance } from "@/lib/actions/balances"
 import { EliminarGasto, ObtenerGastos, type Gasto } from "@/lib/actions/gastos"
 import { DateRangeSelector } from "@/components/balances/date-range-selector"
-import { textoHeladosSinCobrar, textoPedidosSinPagar } from "@/lib/balance-texto"
+import { textoCantidadEnvios, textoCantidadGastos, textoHeladosSinCobrar, textoPedidosSinPagar } from "@/lib/balance-texto"
 import { inicioDelDiaAR, sumarDiasAR, claveDiaAR, formatearFechaAR, formatearHoraAR } from "@/lib/zona-horaria"
 import { Button } from "@/components/ui/button"
 import { Header } from "@/components/ui/header"
@@ -274,14 +274,14 @@ export function PanelBalances() {
                     <MetricTile
                       label="Envíos"
                       value={formatCurrency(balance.costo_envio_total)}
-                      hint={`${balance.cantidad_envios ?? 0} envíos`}
+                      hint={textoCantidadEnvios(balance.cantidad_envios)}
                       icon={<Truck className="h-5 w-5" />}
                       color="red"
                     />
                     <MetricTile
                       label="Gastos varios"
                       value={formatCurrency(balance.total_gastos)}
-                      hint={`${balance.cantidad_gastos ?? 0} gastos`}
+                      hint={textoCantidadGastos(balance.cantidad_gastos)}
                       icon={<Receipt className="h-5 w-5" />}
                       color="red"
                       extraAction={
