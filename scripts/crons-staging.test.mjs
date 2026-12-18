@@ -52,6 +52,35 @@ describe('construirSqlCrons', () => {
     }
   });
 
+  // Sin la condición, cada tick le pega a Vercel aunque no haya nada que hacer.
+  // Así se agotó el Active CPU del plan Hobby en diciembre de 2026.
+  it('los crons frecuentes solo llaman a Vercel si hay trabajo pendiente', () => {
+    for (const j of JOBS_STAGING.filter((j) => j.schedule.startsWith('*/'))) {
+      const linea = sql.split('\n').find((l) => l.includes(`cron.schedule('${j.nombre}'`));
+      expect(j.condicion).toBeTruthy();
+      expect(linea).toMatch(/::jsonb\) where exists \(/);
+    }
+  });
+
+  // La condición es un superconjunto de lo que lee cada ruta: si falta un estado,
+  // ese caso deja de procesarse sin que nadie se entere.
+  it('gestionar-borradores mira los tres pasos de la ruta', () => {
+    const c = JOBS_STAGING.find((j) => j.nombre === 'gestionar-borradores').condicion;
+    expect(c).toContain("'borrador'");
+    expect(c).toContain("'esperando_cancelacion'");
+    expect(c).toMatch(/mensajes_chat where rol = 'cliente' and procesado = false/);
+  });
+
+  it('reenviar-resumenes mira los borradores con resumen pendiente', () => {
+    const c = JOBS_STAGING.find((j) => j.nombre === 'reenviar-resumenes-pendientes').condicion;
+    expect(c).toContain("estado = 'borrador' and resumen_pendiente");
+  });
+
+  it('un job sin condición no lleva where', () => {
+    const linea = sql.split('\n').find((l) => l.includes("cron.schedule('limpiar-storage-whatsapp-media'"));
+    expect(linea).not.toContain(' where ');
+  });
+
   it('manda el secreto como Bearer en un JSON válido', () => {
     const m = sql.match(/headers := '([^']+)'::jsonb/);
     expect(JSON.parse(m[1]).Authorization).toBe('Bearer SECRETO1234567890');
