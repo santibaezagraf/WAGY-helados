@@ -20,18 +20,57 @@
 //   agendar esto en prod pondría a la base de prod a pegarle a staging.
 // - Es idempotente: primero da de baja los jobs con el mismo nombre.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PROYECTOS } from './proyectos.mjs';
 
+// `condicion`: SQL que la base evalúa ANTES de llamar a Vercel. Si da false, el
+// tick no hace ningún request (`select net.http_post(...) where <condicion>` no
+// evalúa la lista del select cuando el where es falso).
+//
+// Por qué existe: cada llamada a Vercel cuesta Active CPU aunque el endpoint no
+// tenga nada que hacer, y eso es casi siempre. El 14/12/2026 sumamos estos crons
+// en staging sin apagar los de prod y el proyecto pasó de ~2.900 a ~5.000
+// invocaciones por día. En el plan Hobby eso terminó en una pausa de 30 días.
+//
+// La condición tiene que ser un SUPERCONJUNTO de lo que lee la ruta. Si es más
+// amplia, el costo es una llamada de más que no hace nada. Si es más estrecha, el
+// cron deja de procesar casos reales sin avisar, que es el error peligroso. Por
+// eso no copia las ventanas ni los topes de la ruta (VENTANA_HORAS,
+// MAX_INTENTOS_REENVIO, umbrales de silencio): esos se pueden cambiar en TS sin
+// tocar esto. Lo que sí tiene que acompañar son los ESTADOS y FLAGS que la ruta
+// consulta: si la ruta empieza a mirar otro estado, hay que sumarlo acá.
 export const JOBS_STAGING = [
-  // `*/5`: el comentario de gestionar-borradores lo escribe separado solo para no
-  // cerrar el bloque de comentario de JS.
-  { nombre: 'gestionar-borradores', schedule: '*/5 * * * *', ruta: '/api/gestionar-borradores' },
-  { nombre: 'reenviar-resumenes-pendientes', schedule: '*/2 * * * *', ruta: '/api/reenviar-resumenes' },
-  { nombre: 'limpiar-storage-whatsapp-media', schedule: '0 4 * * 0', ruta: '/api/limpiar-storage' },
+  {
+    // `*/5`: el comentario de gestionar-borradores lo escribe separado solo para no
+    // cerrar el bloque de comentario de JS.
+    nombre: 'gestionar-borradores',
+    schedule: '*/5 * * * *',
+    ruta: '/api/gestionar-borradores',
+    // Los tres pasos de la ruta: rescate de huérfanos (mensajes de cliente sin
+    // procesar con más de BARRIDO_PENDIENTES_MIN = 5 min), borradores
+    // (recordatorio/auto-rechazo) y cancelaciones colgadas.
+    condicion:
+      "exists (select 1 from public.pedidos where estado in ('borrador', 'esperando_cancelacion'))" +
+      " or exists (select 1 from public.mensajes_chat where rol = 'cliente' and procesado = false" +
+      " and created_at < now() - interval '5 minutes')",
+  },
+  {
+    nombre: 'reenviar-resumenes-pendientes',
+    schedule: '*/2 * * * *',
+    ruta: '/api/reenviar-resumenes',
+    condicion: "exists (select 1 from public.pedidos where estado = 'borrador' and resumen_pendiente)",
+  },
+  {
+    // Semanal: 52 llamadas por año no justifican una condición.
+    nombre: 'limpiar-storage-whatsapp-media',
+    schedule: '0 4 * * 0',
+    ruta: '/api/limpiar-storage',
+    condicion: null,
+  },
 ];
 
 // El dominio de producción: agendar los crons de staging contra él es justo el
@@ -66,7 +105,8 @@ export function construirSqlCrons(url, secreto) {
   const schedules = JOBS_STAGING.map(
     (j) =>
       `select cron.schedule('${j.nombre}', '${j.schedule}', $cron$ select net.http_post(` +
-      `url := '${url}${j.ruta}', headers := '${headers}'::jsonb, body := '{}'::jsonb) $cron$);`,
+      `url := '${url}${j.ruta}', headers := '${headers}'::jsonb, body := '{}'::jsonb)` +
+      `${j.condicion ? ` where ${j.condicion}` : ''} $cron$);`,
   );
   return [
     'create extension if not exists pg_cron with schema pg_catalog;',
@@ -118,11 +158,23 @@ function main() {
     process.exit(1);
   }
 
-  const r = spawnSync('npx', ['--no-install', 'supabase', 'db', 'query', '--linked', construirSqlCrons(url, secreto)], {
-    cwd: repo,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
+  // El SQL va por archivo (`-f`) y no como argumento: en Windows `npx` necesita
+  // `shell: true`, y el shell parte el SQL por los espacios ("accepts at most 1
+  // arg(s), received 9"). El archivo lleva el secreto, así que vive en un
+  // directorio temporal propio, solo legible por el usuario, y se borra siempre.
+  const dir = mkdtempSync(path.join(tmpdir(), 'crons-staging-'));
+  const archivoSql = path.join(dir, 'crons.sql');
+  let r;
+  try {
+    writeFileSync(archivoSql, construirSqlCrons(url, secreto), { mode: 0o600 });
+    r = spawnSync('npx', ['--no-install', 'supabase', 'db', 'query', '--linked', '-f', archivoSql], {
+      cwd: repo,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   if (r.status !== 0) process.exit(r.status ?? 1);
 
   console.log(`\n✓ Crons agendados en ${staging.nombre} apuntando a ${url}:`);

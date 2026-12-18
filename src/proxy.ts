@@ -1,38 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { normalizarRol, rutaExigeAdmin } from "@/lib/rol";
-
-// Rutas accesibles SIN sesión. Todo lo demás exige usuario autenticado.
-//  - /login: el propio formulario de acceso.
-//  - /precios: landing pública (link en el perfil de WhatsApp Business).
-//  - /auth/cerrar-sesion: el logout. Va acá para que, si la sesión YA venció, el
-//    gate no intercepte el POST con un redirect 307 (que preserva el método y
-//    terminaría posteando contra /login). Sin sesión el signOut es un no-op y
-//    el handler te manda al login igual, que es lo que se quiere.
-const RUTAS_PUBLICAS = ["/login", "/precios", "/auth/cerrar-sesion"];
-
-function esRutaPublica(pathname: string): boolean {
-    // Algunos endpoints /api/* no llevan sesión de usuario y se autentican por
-    // otros medios (firma de Meta/QStash, CRON_SECRET). Solo esos deben evitar
-    // el redirect a /login.
-    const API_PUBLICAS = [
-        "/api/webhook",
-        "/api/procesar-pendientes",
-        "/api/reenviar-resumenes",
-        "/api/gestionar-borradores",
-        // /api/dev/*: endpoints SOLO de desarrollo, ya bloqueados en producción por
-        // su propia guarda NODE_ENV (devuelven 403). Se eximen del gate de sesión
-        // para que el harness de testeo (next dev, sin cookie) pueda usarlos; en
-        // prod siguen siendo inaccesibles.
-        "/api/dev",
-    ];
-    if (API_PUBLICAS.some((ruta) => pathname === ruta || pathname.startsWith(ruta + "/"))) {
-        return true;
-    }
-    return RUTAS_PUBLICAS.some(
-        (ruta) => pathname === ruta || pathname.startsWith(ruta + "/"),
-    );
-}
+import { esRutaPublica } from "@/lib/rutas-proxy";
 
 export async function proxy(req: NextRequest) {
     let response = NextResponse.next({
@@ -107,6 +76,9 @@ export async function proxy(req: NextRequest) {
     return response;
 }
 
+// Next exige que el matcher sea un literal (lo analiza estáticamente), así que la
+// lista de /api excluidas no se puede armar desde API_CON_AUTH_PROPIA
+// (src/lib/rutas-proxy.ts). src/proxy-matcher.test.ts verifica que coincidan.
 export const config = {
-    matcher: '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    matcher: '/((?!_next/static|_next/image|favicon.ico|api/(?:webhook|procesar-pendientes|reenviar-resumenes|gestionar-borradores|limpiar-storage|dev)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
 }
