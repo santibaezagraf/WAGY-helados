@@ -4,7 +4,7 @@ import { Button } from "../ui/button"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu"
-import { Filter, Clock, Check, X, Van, WalletMinimal, MessageCircle } from "lucide-react"
+import { Filter, Clock, Check, X, Van, WalletMinimal, MessageCircle, Plus } from "lucide-react"
 import * as React from "react"
 import { Table } from "@tanstack/react-table"
 import { type Filters } from "./data-table"
@@ -111,22 +111,27 @@ export const FilterBar = React.memo(function FilterBar({
     }, [currentFilters, onFiltersChange])
 
     return (
-        <div className="flex flex-wrap items-center gap-2 md:gap-3">
-            <TemporalNavigator
-                periodo={currentFilters.periodo}
-                ancla={currentFilters.ancla}
-                onChange={handleTemporalChange}
-                maxFechaEntregaISO={maxFechaEntregaISO}
-            />
+        // En vertical son dos renglones: período + alta, y búsquedas + filtros. Los
+        // campos van a 16px porque con menos el iPhone hace zoom al tocarlos.
+        <div className="flex flex-wrap items-center gap-2 md:gap-3 vertical:grid vertical:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] vertical:gap-2">
+            <div className={onAddOrder ? "vertical:col-span-2" : "vertical:col-span-3"}>
+                <TemporalNavigator
+                    periodo={currentFilters.periodo}
+                    ancla={currentFilters.ancla}
+                    onChange={handleTemporalChange}
+                    maxFechaEntregaISO={maxFechaEntregaISO}
+                />
+            </div>
 
-            <div className="hidden md:block h-8 w-px bg-gray-300" />
+            <div className="hidden md:block h-8 w-px bg-gray-300 vertical:hidden" />
         
-            <div className="relative flex-1 min-w-[150px] md:max-w-sm">
+            <div className="relative flex-1 min-w-[150px] md:max-w-sm vertical:order-2 vertical:min-w-0 vertical:max-w-none">
                 <Input
                     placeholder="Dirección..."
+                    aria-label="Buscar por dirección"
                     value={searchDireccion}
                     onChange={(event) => setSearchDireccion(event.target.value)}
-                    className="text-sm pr-8"
+                    className="text-sm pr-8 vertical:pl-2 vertical:text-base"
                 />
                 {searchDireccion && (
                     <button
@@ -139,12 +144,13 @@ export const FilterBar = React.memo(function FilterBar({
                 )}
             </div>
             
-            <div className="relative flex-1 min-w-[120px] md:max-w-sm">
+            <div className="relative flex-1 min-w-[120px] md:max-w-sm vertical:order-2 vertical:min-w-0 vertical:max-w-none">
                 <Input
                     placeholder="Teléfono..."
+                    aria-label="Buscar por teléfono"
                     value={searchTelefono}
                     onChange={(event) => setSearchTelefono(event.target.value)}
-                    className="text-sm pr-8"
+                    className="text-sm pr-8 vertical:pl-2 vertical:text-base"
                 />
                 {searchTelefono && (
                     <button
@@ -159,12 +165,11 @@ export const FilterBar = React.memo(function FilterBar({
         
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 text-xs md:text-sm">
+                    <Button variant="outline" size="sm" className="gap-2 text-xs md:text-sm vertical:relative vertical:order-2 vertical:h-9">
                         <Filter className="h-4 w-4" />
-                        <span className="hidden sm:inline">Filtros</span>
-                        <span className="sm:hidden">F</span>
+                        <span className="vertical:sr-only">Filtros</span>
                         {(currentFilters.estados.length < 3 || currentFilters.pagado.length < 2 || currentFilters.mensaje_enviado.length < 2) && (
-                            <span className="ml-1 rounded-full bg-cyan-600 px-2 py-0.5 text-xs text-white">
+                            <span className="ml-1 rounded-full bg-cyan-600 px-2 py-0.5 text-xs text-white vertical:absolute vertical:-right-1.5 vertical:-top-1.5 vertical:ml-0 vertical:px-1.5 vertical:py-0 vertical:text-[10px]">
                                 {3 - currentFilters.estados.length + (2 - currentFilters.pagado.length) + (2 - currentFilters.mensaje_enviado.length)}
                             </span>
                         )}
@@ -304,10 +309,10 @@ export const FilterBar = React.memo(function FilterBar({
             {onAddOrder && (
                 <Button
                     onClick={onAddOrder}
-                    className="w-full md:w-auto md:ml-auto bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-sm"
+                    className="w-full md:w-auto md:ml-auto bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-sm vertical:order-1 vertical:ml-0 vertical:w-auto"
                 >
-                    <span className="hidden sm:inline">+ Agregar Pedido</span>
-                    <span className="sm:hidden">+ Agregar</span>
+                    <Plus className="hidden vertical:block" />
+                    <span className="vertical:sr-only">+ Agregar Pedido</span>
                 </Button>
             )}
         </div>

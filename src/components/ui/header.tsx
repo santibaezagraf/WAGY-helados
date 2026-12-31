@@ -253,21 +253,12 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
             </div>
 
             {esRutaConVolver ? (
-              <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+              <Link href="/" className="shrink-0 hover:opacity-80 transition-opacity">
                 <Logo size="sm" />
-                <h1 className="text-lg sm:text-xl font-bold text-slate-800">
-                  WAGY Helados
-                </h1>
               </Link>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="shrink-0">
                 <Logo size="sm" />
-                {/* En dos renglones hasta que sobre lugar: con los contadores y
-                    todos los botones, la barra no entra en una notebook. En vertical
-                    solo está el logo y sobra. */}
-                <h1 className="w-min vertical:w-auto text-lg sm:text-xl font-bold text-slate-800 min-[1700px]:w-auto">
-                  WAGY Helados
-                </h1>
               </div>
             )}
 
