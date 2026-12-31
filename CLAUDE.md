@@ -195,6 +195,16 @@ Todo el cálculo y formateo de **calendario** del sistema pasa por [zona-horaria
 - Pricing is **quantity-tiered**: `listas_precios` (one `activa`) → `reglas_precios` (per `tipo_producto` `agua`/`crema`, `min_cantidad` threshold → `precio_unitario`). `calcularPreciosUnitarios` ([precio-utils.ts](src/lib/precio-utils.ts)) picks the highest applicable tier. `precio_total` and the `monto_total_*` columns are persisted on the row (the bot's `enviarResumenYPedirConfirmacion` reads `precio_total` straight from the DB — it's filled by DB-side logic/trigger, not by the bot).
 - UI: Tailwind v4 + Radix UI + shadcn-style components in [src/components/ui/](src/components/ui/), TanStack Table for the orders grid.
 
+## Reportes (`/reportes`)
+
+Pantalla para que el dueño consulte la base sin pedirnos un Excel: elige qué ver (pedidos, envíos, clientes, gastos), el período y cómo agrupar (nada, día, semana, mes), y baja lo mismo en `.xlsx`. Solo admin (`reportes.ver`), porque lleva teléfonos y direcciones.
+
+- **Un solo armado**: `armarReporte` ([reporte.ts](src/lib/reportes/reporte.ts), puro y tested) devuelve columnas + filas + totales + notas, y tanto la pantalla como el Excel ([excel.ts](src/lib/reportes/excel.ts), `write-excel-file`) dibujan ese resultado: no pueden mostrar números distintos. **Para sumar un reporte**: id en `TIPOS_REPORTE`, `Definicion` en `reporte.ts`, textos en `textos.ts` y su lectura en `datos.ts`; la tabla y el Excel salen solos de las columnas.
+- **Mismo criterio que Balances**: pedidos `enviado` por `fecha_entrega`, gastos activos por `created_at`. Si cambia `obtener_balance`, cambiar acá también.
+- **Los totales se suman en TS, no por RPC**, sobre TODAS las filas: `leerTodo` ([paginas.ts](src/lib/reportes/paginas.ts)) pagina por id hasta una página vacía, por el tope de 1000 de PostgREST. Así no hay migración, y son pocos miles de filas por temporada.
+- **Lo que queda afuera se avisa** en `notas` (envíos en $0, pedidos sin teléfono válido), en pantalla y en el Excel.
+- **Clientes = teléfono unificado** (`unificarTelefono`, tested): se cargan a mano en muchos formatos y se llevan a 10 dígitos; los de 6 se completan con 3442. Distinto de `normalizarNumero` del webhook, que recibe siempre el formato de Meta.
+
 ## Pedidos programados (`fecha_entrega`)
 
 Se puede cargar hoy un pedido para entregar otro día, hasta **1 mes** de anticipación (`MAX_MESES_PROGRAMACION` en [entrega.ts](src/lib/entrega.ts), puro y tested — el tope se calcula con `sumarMesesAR`, no sumando días, para que sea un mes de calendario real y no una cantidad fija de días). `pedidos.fecha_entrega` es **cuándo hay que entregarlo**; `created_at` sigue siendo cuándo se cargó. Sin especificar, la DB le pone `now()`: un pedido normal tiene `fecha_entrega ≈ created_at` y todo se comporta como antes. El bot no programa nada — sus borradores caen siempre en el default.

@@ -6,7 +6,7 @@ import { PriceListModal } from "@/components/pedidos/price-list-modal"
 import { OpcionesEnvioModal } from "@/components/pedidos/opciones-envio-modal"
 import { AddGastoModal } from "@/components/gastos/add-gasto-modal"
 import * as React from "react"
-import { Tags, BarChart3, Receipt, MessageCircle, ShieldAlert, Cpu, Truck } from "lucide-react"
+import { Tags, BarChart3, Receipt, MessageCircle, ShieldAlert, Cpu, Truck, FileSpreadsheet } from "lucide-react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase-client"
@@ -161,7 +161,7 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
     <>
       <header className="shrink-0 bg-cyan-600 border-b-2 border-cyan-300 shadow-sm">
         <div className="px-4 sm:px-6 lg:px-8">
-          <div className={`flex items-center justify-between gap-3 py-2${opcionesEnvio !== undefined ? " flex-wrap lg:flex-nowrap" : ""}`}>
+          <div className={`flex items-center justify-between gap-3 py-2${opcionesEnvio !== undefined ? " flex-wrap" : ""}`}>
             {esRutaConVolver ? (
               <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                 <Logo size="sm" />
@@ -172,7 +172,9 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
             ) : (
               <div className="flex items-center gap-2">
                 <Logo size="sm" />
-                <h1 className="text-lg sm:text-xl font-bold text-slate-800">
+                {/* En dos renglones hasta que sobre lugar: con los contadores y
+                    todos los botones, la barra no entra en una notebook. */}
+                <h1 className="w-min text-lg sm:text-xl font-bold text-slate-800 min-[1700px]:w-auto">
                   WAGY Helados
                 </h1>
               </div>
@@ -266,6 +268,15 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
                     <BarChart3 className="h-4 w-4" />
                     <span className="hidden sm:inline">Balances</span>
                   </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => router.push('/reportes')}
+                    className="gap-2 bg-white text-violet-600 hover:bg-slate-100 font-medium"
+                    title="Consultar pedidos, envíos, clientes y gastos, y bajarlos a Excel"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                    <span className="hidden sm:inline">Reportes</span>
+                  </Button>
                   {conBot && (
                   <Button
                     size="sm"
@@ -283,8 +294,8 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
                     className="gap-2 bg-white text-cyan-600 hover:bg-slate-100 font-medium"
                   >
                     <Tags className="h-4 w-4" />
-                    <span className="hidden sm:inline">Listas de Precios</span>
-                    <span className="sm:hidden">Precios</span>
+                    <span className="hidden min-[1700px]:inline">Listas de Precios</span>
+                    <span className="min-[1700px]:hidden">Precios</span>
                   </Button>
                 </>
               )}

@@ -59,7 +59,7 @@ describe('rolDeUser', () => {
 
 describe('puede', () => {
     const TODAS: Accion[] = [
-        'pedidos.ver', 'balances.ver', 'modelos.ver', 'chat.ver', 'actividad.ver',
+        'pedidos.ver', 'balances.ver', 'reportes.ver', 'modelos.ver', 'chat.ver', 'actividad.ver',
         'pedidos.escribir', 'envio.escribir', 'gastos.escribir', 'precios.escribir', 'opciones-envio.escribir',
         'chat.escribir', 'chat.moderar', 'alertas.resolver', 'perfil.editar',
     ]
@@ -102,7 +102,7 @@ describe('puede', () => {
 })
 
 describe('rutaExigeAdmin', () => {
-    it.each(['/balances', '/modelos', '/conversaciones'])('%s exige admin', (ruta) => {
+    it.each(['/balances', '/reportes', '/reportes/excel', '/modelos', '/conversaciones'])('%s exige admin', (ruta) => {
         expect(rutaExigeAdmin(ruta)).toBe(true)
     })
 
