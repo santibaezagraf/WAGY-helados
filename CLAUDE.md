@@ -197,13 +197,17 @@ Todo el cálculo y formateo de **calendario** del sistema pasa por [zona-horaria
 
 ## Reportes (`/reportes`)
 
-Pantalla para que el dueño consulte la base sin pedirnos un Excel: elige qué ver (pedidos, envíos, clientes, gastos), el período y cómo agrupar (nada, día, semana, mes), y baja lo mismo en `.xlsx`. Solo admin (`reportes.ver`), porque lleva teléfonos y direcciones.
+Pantalla para que el dueño consulte la base sin pedirnos un Excel: elige qué ver (pedidos, envíos, clientes, gastos, los que quedaron pendientes, los que dejaron de comprar), el período y cómo agrupar (nada, día, semana, mes, día de la semana), y baja lo mismo en `.xlsx`. Solo admin (`reportes.ver`), porque lleva teléfonos y direcciones.
 
-- **Un solo armado**: `armarReporte` ([reporte.ts](src/lib/reportes/reporte.ts), puro y tested) devuelve columnas + filas + totales + notas, y tanto la pantalla como el Excel ([excel.ts](src/lib/reportes/excel.ts), `write-excel-file`) dibujan ese resultado: no pueden mostrar números distintos. **Para sumar un reporte**: id en `TIPOS_REPORTE`, `Definicion` en `reporte.ts`, textos en `textos.ts` y su lectura en `datos.ts`; la tabla y el Excel salen solos de las columnas.
+- **Un solo armado**: `armarReporte` ([reporte.ts](src/lib/reportes/reporte.ts), puro y tested; tipos y ayudas en [base.ts](src/lib/reportes/base.ts), lo de clientes en [clientes.ts](src/lib/reportes/clientes.ts)) devuelve columnas + filas + totales + notas, y tanto la pantalla como el Excel ([excel.ts](src/lib/reportes/excel.ts), `write-excel-file`) dibujan ese resultado: no pueden mostrar números distintos. **Para sumar un reporte**: id en `TIPOS_DE_PERIODO`, `Definicion` en `reporte.ts`, textos en `textos.ts` y su lectura en `datos.ts`; la tabla y el Excel salen solos de las columnas.
 - **Mismo criterio que Balances**: pedidos `enviado` por `fecha_entrega`, gastos activos por `created_at`. Si cambia `obtener_balance`, cambiar acá también.
 - **Los totales se suman en TS, no por RPC**, sobre TODAS las filas: `leerTodo` ([paginas.ts](src/lib/reportes/paginas.ts)) pagina por id hasta una página vacía, por el tope de 1000 de PostgREST. Así no hay migración, y son pocos miles de filas por temporada.
-- **Lo que queda afuera se avisa** en `notas` (envíos en $0, pedidos sin teléfono válido), en pantalla y en el Excel.
+- **Lo que queda afuera se avisa** en `notas` (envíos en $0, pedidos sin teléfono válido y cuánto suman, pendientes de otros períodos), en pantalla y en el Excel.
 - **Clientes = teléfono unificado** (`unificarTelefono`, tested): se cargan a mano en muchos formatos y se llevan a 10 dígitos; los de 6 se completan con 3442. Distinto de `normalizarNumero` del webhook, que recibe siempre el formato de Meta.
+- **Cliente nuevo** = su primer pedido enviado de TODA la historia cae en esa fila (`conHistoria` marca esa única compra, leyendo también lo anterior al rango). Por eso los nuevos de las filas suman los del total, y los clientes no.
+- **Dejaron de comprar** (`inactivos`, `armarInactivos`) no lleva fechas ni agrupación: mira toda la historia con dos mínimos (pedidos y días). Cuenta los enviados, pero para la última compra también valen los `pendiente`: si no, alguien con un pedido en curso saldría como perdido.
+- **Quedaron pendientes** = `estado='pendiente'` con la entrega anterior a hoy. Se leen los de cualquier fecha y el rango se aplica en TS, para poder avisar cuántos hay afuera del período.
+- **Por día de la semana** promedia sobre los días que tuvieron datos, no sobre los del calendario: los sábados casi no se trabaja.
 
 ## Pedidos programados (`fecha_entrega`)
 

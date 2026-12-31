@@ -2,22 +2,45 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowLeft, FileSpreadsheet, Info, Loader2, Receipt, ShoppingBag, Truck, Users } from "lucide-react"
+import {
+  ArrowLeft,
+  Clock,
+  FileSpreadsheet,
+  Info,
+  Loader2,
+  Receipt,
+  ShoppingBag,
+  Truck,
+  UserX,
+  Users,
+} from "lucide-react"
 import { DateRangeSelector } from "@/components/balances/date-range-selector"
 import { TablaReporte } from "@/components/reportes/tabla-reporte"
 import { Button } from "@/components/ui/button"
 import { obtenerReporte } from "@/lib/actions/reportes"
 import {
   AGRUPACIONES,
+  MINIMOS_DIAS,
+  MINIMOS_PEDIDOS,
   TIPOS_REPORTE,
   consultaAParams,
   nombreArchivo,
   type Agrupacion,
   type ConsultaReporte,
+  type MinimoDias,
+  type MinimoPedidos,
   type TipoReporte,
 } from "@/lib/reportes/consulta"
-import type { Reporte } from "@/lib/reportes/reporte"
-import { TEXTOS_AGRUPACION, TEXTOS_REPORTE, textoRango, textoValor } from "@/lib/reportes/textos"
+import type { Reporte } from "@/lib/reportes/base"
+import {
+  TEXTOS_AGRUPACION,
+  TEXTOS_REPORTE,
+  textoMinDias,
+  textoMinPedidos,
+  textoRango,
+  textoValor,
+} from "@/lib/reportes/textos"
+import { cn } from "@/lib/utils"
 import { fechaISOAR, sumarDiasAR } from "@/lib/zona-horaria"
 
 const ICONOS: Record<TipoReporte, React.ReactNode> = {
@@ -25,10 +48,17 @@ const ICONOS: Record<TipoReporte, React.ReactNode> = {
   envios: <Truck className="h-4 w-4" />,
   clientes: <Users className="h-4 w-4" />,
   gastos: <Receipt className="h-4 w-4" />,
+  pendientes: <Clock className="h-4 w-4" />,
+  inactivos: <UserX className="h-4 w-4" />,
 }
 
 /** Escribir una fecha dispara un cambio por tecla: se espera a que termine. */
 const ESPERA_MS = 300
+
+const subtitulo = (consulta: ConsultaReporte) =>
+  consulta.que === "inactivos"
+    ? `${textoMinPedidos(consulta.minPedidos)} pedidos, ${textoMinDias(consulta.minDias)} sin comprar`
+    : textoRango(consulta)
 
 /** `clave` dice de qué consulta es: si no es la elegida ahora, no se muestra. */
 type Resultado = { clave: string; reporte: Reporte | null; error: string | null }
@@ -37,10 +67,13 @@ export function PanelReportes() {
   const [rango, setRango] = React.useState<{ desde: string; hasta: string } | null>(null)
   const [que, setQue] = React.useState<TipoReporte>("pedidos")
   const [agrupar, setAgrupar] = React.useState<Agrupacion>("nada")
+  const [minPedidos, setMinPedidos] = React.useState<MinimoPedidos>(3)
+  const [minDias, setMinDias] = React.useState<MinimoDias>(30)
   const [intento, setIntento] = React.useState(0)
   const [resultado, setResultado] = React.useState<Resultado | null>(null)
 
-  const consulta: ConsultaReporte | null = rango && { que, agrupar, ...rango }
+  const consulta: ConsultaReporte | null =
+    que === "inactivos" ? { que, minPedidos, minDias } : rango && { que, agrupar, ...rango }
   const clave = consulta && `${consultaAParams(consulta)}#${intento}`
 
   const handleRango = React.useCallback((inicio: Date, finExclusivo: Date) => {
@@ -90,27 +123,48 @@ export function PanelReportes() {
         <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <Opciones titulo="Qué ver">
             {TIPOS_REPORTE.map((t) => (
-              <Opcion key={t} elegida={t === que} onClick={() => setQue(t)}>
+              <Opcion key={t} ancha={t === "pendientes" || t === "inactivos"} elegida={t === que} onClick={() => setQue(t)}>
                 {ICONOS[t]}
                 {TEXTOS_REPORTE[t].titulo}
               </Opcion>
             ))}
           </Opciones>
-          <Opciones titulo="Agrupar por">
-            {AGRUPACIONES.map((a) => (
-              <Opcion key={a} elegida={a === agrupar} onClick={() => setAgrupar(a)}>
-                {TEXTOS_AGRUPACION[a]}
-              </Opcion>
-            ))}
-          </Opciones>
-          <DateRangeSelector onDateRangeChange={handleRango} />
+          {que === "inactivos" && (
+            <>
+              <Opciones titulo="Pedidos que hicieron">
+                {MINIMOS_PEDIDOS.map((n) => (
+                  <Opcion key={n} elegida={n === minPedidos} onClick={() => setMinPedidos(n)}>
+                    {textoMinPedidos(n)}
+                  </Opcion>
+                ))}
+              </Opciones>
+              <Opciones titulo="Sin comprar hace">
+                {MINIMOS_DIAS.map((n) => (
+                  <Opcion key={n} elegida={n === minDias} onClick={() => setMinDias(n)}>
+                    {textoMinDias(n)}
+                  </Opcion>
+                ))}
+              </Opciones>
+            </>
+          )}
+          {/* Se oculta en vez de sacarse: al volver a montarse, el selector pierde las fechas elegidas. */}
+          <div className={que === "inactivos" ? "hidden" : "space-y-4"}>
+            <Opciones titulo="Agrupar por">
+              {AGRUPACIONES.map((a) => (
+                <Opcion key={a} ancha={a === "dia_semana"} elegida={a === agrupar} onClick={() => setAgrupar(a)}>
+                  {TEXTOS_AGRUPACION[a]}
+                </Opcion>
+              ))}
+            </Opciones>
+            <DateRangeSelector onDateRangeChange={handleRango} />
+          </div>
         </aside>
 
         <main className="min-w-0 space-y-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">
               {TEXTOS_REPORTE[que].titulo}
-              {rango && <span className="font-normal text-gray-500"> · {textoRango(rango)}</span>}
+              {consulta && <span className="font-normal text-gray-500"> · {subtitulo(consulta)}</span>}
             </h2>
             <p className="text-sm text-gray-500">{TEXTOS_REPORTE[que].descripcion}</p>
           </div>
@@ -170,14 +224,28 @@ function Opciones({ titulo, children }: { titulo: string; children: React.ReactN
   )
 }
 
-function Opcion({ elegida, onClick, children }: { elegida: boolean; onClick: () => void; children: React.ReactNode }) {
+function Opcion({
+  elegida,
+  ancha = false,
+  onClick,
+  children,
+}: {
+  elegida: boolean
+  /** Ocupa las dos columnas, para los nombres largos. */
+  ancha?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
   return (
     <Button
       variant="outline"
       size="sm"
       aria-pressed={elegida}
       onClick={onClick}
-      className={elegida ? "border-cyan-600 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:text-cyan-800" : undefined}
+      className={cn(
+        ancha && "col-span-2",
+        elegida && "border-cyan-600 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:text-cyan-800",
+      )}
     >
       {children}
     </Button>

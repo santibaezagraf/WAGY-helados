@@ -3,7 +3,7 @@
 import { exigirPermiso } from '@/lib/auth-rol'
 import { leerConsulta } from '@/lib/reportes/consulta'
 import { generarReporte } from '@/lib/reportes/datos'
-import type { Reporte } from '@/lib/reportes/reporte'
+import type { Reporte } from '@/lib/reportes/base'
 
 /**
  * Datos de la pantalla /reportes. El error vuelve como valor y no como excepción:

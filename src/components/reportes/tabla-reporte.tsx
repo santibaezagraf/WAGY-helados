@@ -4,7 +4,8 @@ import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { esNumero, type Columna, type Fila } from "@/lib/reportes/reporte"
+import { esNumero, type Columna, type Fila } from "@/lib/reportes/base"
+import { linkWhatsApp } from "@/lib/reportes/telefono"
 import { textoValor } from "@/lib/reportes/textos"
 
 const POR_PAGINA = 50
@@ -47,7 +48,18 @@ export function TablaReporte({ columnas, filas }: { columnas: Columna[]; filas: 
                     className={esNumero(c.tipo) ? "text-right tabular-nums" : "max-w-64 truncate"}
                     title={c.tipo === "texto" ? texto : undefined}
                   >
-                    {texto}
+                    {c.tipo === "whatsapp" ? (
+                      <a
+                        href={linkWhatsApp(String(fila[c.clave]))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-emerald-700 hover:underline"
+                      >
+                        {texto}
+                      </a>
+                    ) : (
+                      texto
+                    )}
                   </TableCell>
                 )
               })}

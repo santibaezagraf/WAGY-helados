@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { armarHojas, excelDeReporte } from './excel'
-import { textoRango, textoValor } from './textos'
+import type { Reporte } from './base'
 import type { ConsultaReporte } from './consulta'
-import type { Reporte } from './reporte'
+import { textoRango, textoValor } from './textos'
 
 const CONSULTA: ConsultaReporte = { que: 'envios', agrupar: 'nada', desde: '2026-12-01', hasta: '2026-12-30' }
 
@@ -43,6 +43,22 @@ describe('armarHojas', () => {
         expect(textos).toContain('Envíos')
         expect(textos).toContain('Un aviso.')
     })
+
+    it('el resumen de los que dejaron de comprar dice con qué se filtró', () => {
+        const hojas = armarHojas({ que: 'inactivos', minPedidos: 3, minDias: 30 }, REPORTE)
+        const textos = hojas.resumen.flat().map((c) => (c && typeof c === 'object' && 'value' in c ? c.value : c))
+        expect(textos).toEqual(expect.arrayContaining(['3 o más', '30 días o más']))
+        expect(textos).not.toContain('Período')
+    })
+
+    it('el WhatsApp es un link, con el texto puesto para la vista protegida', () => {
+        const columnas = [{ clave: 'w', titulo: 'WhatsApp', tipo: 'whatsapp' as const, ancho: 14 }]
+        const { datos } = armarHojas(CONSULTA, { ...REPORTE, columnas, filas: [{ w: '3442475112' }] })
+        expect(datos[1][0]).toMatchObject({
+            value: 'Abrir chat',
+            formula: 'HYPERLINK("https://wa.me/5493442475112","Abrir chat")',
+        })
+    })
 })
 
 describe('excelDeReporte', () => {
@@ -61,6 +77,9 @@ describe('textos', () => {
         [0, 'dinero', '$0'],
         [1858, 'entero', '1.858'],
         [2658, 'codigo', '2658'],
+        [24.6875, 'decimal', '24,7'],
+        [1500, 'decimal', '1.500,0'],
+        ['3442475112', 'whatsapp', 'Abrir chat'],
         ['2026-12-01', 'fecha', '01/12/2026'],
         ['2026-12-01', 'mes', 'diciembre 2026'],
         [null, 'dinero', '—'],

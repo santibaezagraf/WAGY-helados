@@ -7,13 +7,15 @@
  */
 
 import writeExcelFile, { type Cell, type Row, type Sheet } from 'write-excel-file/node'
-import { TEXTOS_AGRUPACION, TEXTOS_REPORTE, textoRango } from './textos'
+import { esNumero, type Reporte, type TipoValor } from './base'
 import type { ConsultaReporte } from './consulta'
-import { esNumero, type Reporte, type TipoValor } from './reporte'
+import { linkWhatsApp } from './telefono'
+import { TEXTOS_REPORTE, textosDeConsulta, textoValor } from './textos'
 
 const FORMATOS: Partial<Record<TipoValor, string>> = {
     codigo: '0',
     entero: '#,##0',
+    decimal: '#,##0.0',
     dinero: '"$"#,##0',
     fecha: 'dd/mm/yyyy',
     mes: 'mmmm yyyy',
@@ -28,6 +30,13 @@ function celda(valor: string | number | null, tipo: TipoValor): Cell {
         const [anio, mes, dia] = String(valor).split('-').map(Number)
         return { value: new Date(Date.UTC(anio, mes - 1, dia)), type: Date, format, align: 'left' }
     }
+    if (tipo === 'whatsapp') {
+        // El `value` va además de la fórmula porque Excel no la calcula mientras el
+        // archivo está en vista protegida, que es como abre lo bajado de internet.
+        const texto = textoValor(valor, tipo)
+        const formula = `HYPERLINK("${linkWhatsApp(String(valor))}","${texto}")`
+        return { value: texto, type: String, formula, textColor: '#0563c1' }
+    }
     if (tipo === 'texto') return { value: String(valor), type: String }
     return { value: Number(valor), type: Number, format }
 }
@@ -41,8 +50,7 @@ export function armarHojas(consulta: ConsultaReporte, reporte: Reporte): { resum
         [{ value: `WAGY helados: ${titulo.toLowerCase()}`, type: String, fontWeight: 'bold', fontSize: 14 }],
         [descripcion],
         [],
-        [etiqueta('Período'), textoRango(consulta)],
-        [etiqueta('Agrupado por'), TEXTOS_AGRUPACION[consulta.agrupar]],
+        ...textosDeConsulta(consulta).map(([campo, valor]): Row => [etiqueta(campo), valor]),
         [],
         ...reporte.totales.map((t): Row => [
             etiqueta(t.titulo),

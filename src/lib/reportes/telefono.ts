@@ -28,3 +28,6 @@ export function unificarTelefono(crudo: string | null | undefined): string | nul
     if (/^(\d)\1*$/.test(digitos.slice(-6))) return null
     return digitos
 }
+
+/** Link que abre el chat con un teléfono ya unificado. El 9 va por ser celular argentino. */
+export const linkWhatsApp = (telefono: string) => `https://wa.me/549${telefono}`
