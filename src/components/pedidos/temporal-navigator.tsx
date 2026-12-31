@@ -23,11 +23,11 @@ interface TemporalNavigatorProps {
     maxFechaEntregaISO?: string | null
 }
 
-const PERIODOS: { value: Periodo; label: string; labelCorto: string }[] = [
-    { value: 'dia', label: 'Día', labelCorto: 'Día' },
-    { value: 'semana', label: 'Semana', labelCorto: 'Sem' },
-    { value: 'mes', label: 'Mes', labelCorto: 'Mes' },
-    { value: 'todos', label: 'Todos', labelCorto: 'Todo' },
+const PERIODOS: { value: Periodo; label: string }[] = [
+    { value: 'dia', label: 'Día' },
+    { value: 'semana', label: 'Semana' },
+    { value: 'mes', label: 'Mes' },
+    { value: 'todos', label: 'Todos' },
 ]
 
 export const TemporalNavigator = React.memo(function TemporalNavigator({
@@ -56,9 +56,24 @@ export const TemporalNavigator = React.memo(function TemporalNavigator({
     }
 
     return (
-        <div className="flex flex-wrap items-center gap-2">
-            <div className="flex gap-0.5 rounded-md border bg-background p-0.5">
-                {PERIODOS.map(({ value, label, labelCorto }) => (
+        <div className="flex flex-wrap items-center gap-2 vertical:flex-nowrap">
+            {/* En vertical los cuatro períodos van en un desplegable: los botones,
+                las flechas y el alta no entran en un solo renglón. */}
+            <select
+                aria-label="Período"
+                value={periodo}
+                onChange={(e) => onChange(e.target.value as Periodo, '')}
+                className="hidden h-9 shrink-0 rounded-md border bg-background px-1.5 text-base font-medium vertical:block"
+            >
+                {PERIODOS.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                        {label}
+                    </option>
+                ))}
+            </select>
+
+            <div className="flex gap-0.5 rounded-md border bg-background p-0.5 vertical:hidden">
+                {PERIODOS.map(({ value, label }) => (
                     <Button
                         key={value}
                         size="sm"
@@ -68,23 +83,23 @@ export const TemporalNavigator = React.memo(function TemporalNavigator({
                         className="h-7 px-2.5 text-xs"
                     >
                         {value === 'dia' && <Calendar className="h-3 w-3" />}
-                        <span className="hidden sm:inline">{label}</span>
-                        <span className="sm:hidden">{labelCorto}</span>
+                        {label}
                     </Button>
                 ))}
             </div>
 
             {periodo !== 'todos' && (
-                <div className="flex items-center gap-0.5">
+                <div className="flex items-center gap-0.5 vertical:min-w-0 vertical:flex-1">
                     <Button
                         size="icon-sm"
                         variant="outline"
                         onClick={() => navegar(-1)}
+                        className="vertical:size-9"
                         aria-label="Período anterior"
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <span className="min-w-[7.5rem] text-center text-xs font-medium text-foreground sm:text-sm">
+                    <span className="min-w-[7.5rem] text-center text-xs font-medium text-foreground sm:text-sm vertical:min-w-0 vertical:flex-1">
                         {etiqueta}
                     </span>
                     <Button
@@ -92,6 +107,7 @@ export const TemporalNavigator = React.memo(function TemporalNavigator({
                         variant="outline"
                         onClick={() => navegar(1)}
                         disabled={!haySiguiente}
+                        className="vertical:size-9"
                         aria-label="Período siguiente"
                     >
                         <ChevronRight className="h-4 w-4" />

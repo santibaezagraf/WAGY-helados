@@ -38,6 +38,7 @@ import { ChatModal } from "./chat-modal"
 import { botHabilitado } from "@/lib/bot-habilitado"
 import { claveDiaAR } from "@/lib/zona-horaria"
 import { etiquetaFecha } from "@/lib/fecha-chat"
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, type LucideIcon } from "lucide-react"
 
 type FilterPeriodo = 'dia' | 'semana' | 'mes' | 'todos'
 
@@ -323,6 +324,7 @@ export function DataTable({
   tableRef.current = table
 
   const selectedRowsCount = Object.keys(rowSelection).length
+  const paginaActual = pageCount === 0 ? 0 : pageIndex + 1
 
   React.useEffect(() => {
     if (mostrarEditorWpp && mensajesWpp.length !== selectedRowsCount) {
@@ -453,76 +455,54 @@ export function DataTable({
         </Table>
       </div>
       
-      <div className="shrink-0 flex items-center justify-between space-x-2 py-1">
-        <div className="text-sm text-muted-foreground">
-          {'Mostrando '}
-          
-          <select
-            className="text-sm text-muted-foreground"
-            value={table.getState().pagination.pageSize}
-            onChange={e => {
-              table.setPageSize(Number(e.target.value)) 
-            }}
-          >
-            {[10, 20, 30, 40, 50].map(pageSize => (
-              <option key={pageSize} value={pageSize}>
-                {pageSize}
-              </option>
-            ))}
-          </select>
-
-          {' pedidos por página.'}
-        </div>
-
-        <div 
-          className="text-sm text-muted-foreground"         
+      {/* Tres columnas con los costados iguales, así las flechas quedan en el
+          medio de la pantalla y no del espacio que sobra. */}
+      <div className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-1 py-1">
+        <select
+          aria-label="Pedidos por página"
+          title="Pedidos por página"
+          className="justify-self-start rounded-md bg-transparent py-1 text-xs text-muted-foreground sm:text-sm"
+          value={pageSize}
+          onChange={e => table.setPageSize(Number(e.target.value))}
         >
-          {'Ir a la '} 
-            <span
-              className="underline cursor-pointer"
-              onClick={() => table.setPageIndex(0)}
-              aria-disabled={!table.getCanPreviousPage()}
-              style={{ cursor: table.getCanPreviousPage() ? 'pointer' : 'not-allowed', opacity: table.getCanPreviousPage() ? 1 : 0.5 }}
-            >
-              primer
-            </span>
-            /
-            <span
-              className="underline cursor-pointer"
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              aria-disabled={!table.getCanNextPage()}
-              style={{ cursor: table.getCanNextPage() ? 'pointer' : 'not-allowed', opacity: table.getCanNextPage() ? 1 : 0.5 }}
-            >
-              última
-            </span>
-          {' página'}
-        </div>
-        
-        
+          {[10, 20, 30, 40, 50].map(cantidad => (
+            <option key={cantidad} value={cantidad}>
+              {cantidad} por pág.
+            </option>
+          ))}
+        </select>
 
-        <div className="flex items-center space-x-2">
-          
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => table.previousPage()}
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          <BotonPagina
+            etiqueta="Primera página"
+            icono={ChevronsLeft}
             disabled={!table.getCanPreviousPage()}
+            onClick={() => table.setPageIndex(0)}
+          />
+          <BotonPagina
+            etiqueta="Página anterior"
+            icono={ChevronLeft}
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
+          />
+          <span
+            className="min-w-10 text-center text-sm font-medium tabular-nums"
+            title={`Página ${paginaActual} de ${pageCount}`}
           >
-            Anterior
-          </Button>
-          <div className="text-sm font-medium">
-            Página {table.getPageCount() === 0 ? 0 : table.getState().pagination.pageIndex + 1} de {table.getPageCount() }
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => table.nextPage()}
+            {paginaActual} / {pageCount}
+          </span>
+          <BotonPagina
+            etiqueta="Página siguiente"
+            icono={ChevronRight}
             disabled={!table.getCanNextPage()}
-          >
-            Siguiente
-          </Button>
-
-
+            onClick={() => table.nextPage()}
+          />
+          <BotonPagina
+            etiqueta="Última página"
+            icono={ChevronsRight}
+            disabled={!table.getCanNextPage()}
+            onClick={() => table.setPageIndex(pageCount - 1)}
+          />
         </div>
       </div>
       </div>
@@ -579,5 +559,30 @@ export function DataTable({
         />
       )}
     </div>
+  )
+}
+
+function BotonPagina({
+  etiqueta,
+  icono: Icono,
+  disabled,
+  onClick,
+}: {
+  etiqueta: string
+  icono: LucideIcon
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="icon-sm"
+      aria-label={etiqueta}
+      title={etiqueta}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icono className="h-4 w-4" />
+    </Button>
   )
 }
