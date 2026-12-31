@@ -62,7 +62,8 @@ export function finPeriodo(periodo: Periodo, fecha: Date): Date {
 export function desplazarAncla(periodo: Periodo, fecha: Date, dir: -1 | 1): Date {
     if (periodo === 'dia') return sumarDiasAR(fecha, dir)
     if (periodo === 'semana') return sumarDiasAR(fecha, 7 * dir)
-    if (periodo === 'mes') return sumarMesesAR(fecha, dir)
+    // Desde el día 1: el 31 menos un mes sería "31/11", que cae otra vez en diciembre.
+    if (periodo === 'mes') return sumarMesesAR(inicioMesAR(fecha), dir)
     return fecha
 }
 
