@@ -52,6 +52,7 @@ export type Accion =
     // Lectura
     | 'pedidos.ver'
     | 'balances.ver'
+    | 'reportes.ver'
     | 'modelos.ver'
     | 'chat.ver'
     | 'actividad.ver'
@@ -83,6 +84,7 @@ const PERMISOS: Record<Accion, readonly Rol[]> = {
     'perfil.editar': ['admin', 'mensajero'],
 
     'balances.ver': ['admin'],
+    'reportes.ver': ['admin'],
     'modelos.ver': ['admin'],
     'chat.ver': ['admin'],
     'actividad.ver': ['admin'],
@@ -105,7 +107,7 @@ export function puede(rol: Rol | null | undefined, accion: Accion): boolean {
  * Rutas que exigen admin. `/perfil` NO está acá: entran los dos roles y el
  * contenido de adentro se gatea con `puede(rol, 'actividad.ver')`.
  */
-const RUTAS_ADMIN = ['/balances', '/modelos', '/conversaciones']
+const RUTAS_ADMIN = ['/balances', '/reportes', '/modelos', '/conversaciones']
 
 /**
  * Mismo criterio de matcheo que `esRutaPublica` en proxy.ts: exacto o por
