@@ -99,3 +99,24 @@ describe('puedeAvanzar', () => {
         expect(formatAncla(fecha)).toBe('2026-09-29')
     })
 })
+
+describe('desplazarAncla por mes', () => {
+    const mover = (iso: string, dir: -1 | 1) => formatAncla(desplazarAncla('mes', anclaDe(iso), dir)).slice(0, 7)
+
+    // El 31 no existe en todos los meses: restarle un mes al 31/12 daba "31/11",
+    // o sea el 1/12, y la flecha se quedaba en el mismo mes.
+    it('desde un día 31 va al mes de al lado', () => {
+        expect(mover('2026-12-31', -1)).toBe('2026-11')
+        expect(mover('2026-03-31', -1)).toBe('2026-02')
+    })
+
+    it('hacia adelante no se saltea los meses cortos', () => {
+        expect(mover('2027-01-31', 1)).toBe('2027-02')
+        expect(mover('2026-10-31', 1)).toBe('2026-11')
+    })
+
+    it('en el resto de los días sigue igual, también al cruzar el año', () => {
+        expect(mover('2026-12-15', 1)).toBe('2027-01')
+        expect(mover('2027-01-15', -1)).toBe('2026-12')
+    })
+})
