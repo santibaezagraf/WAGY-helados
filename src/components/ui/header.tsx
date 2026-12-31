@@ -27,6 +27,7 @@ import { botHabilitado } from "@/lib/bot-habilitado"
 import type { ContadoresHelados } from "@/lib/data/pedidos-listado"
 import type { OpcionEnvio } from "@/types/pedidos"
 import { ContadoresHelado } from "@/components/ui/contadores-helado"
+import { MenuLateral, type OpcionHeader } from "@/components/ui/menu-lateral"
 import { LogOut, UserRound } from "lucide-react"
 
 interface HeaderProps {
@@ -157,11 +158,100 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
     setChatTelefono(tel)
   }, [])
 
+  // Una sola lista para la barra (apaisado) y el menú lateral (vertical): una
+  // opción nueva se suma acá y aparece en los dos.
+  const opciones: OpcionHeader[] = [
+    ...(esAdmin
+      ? [
+          {
+            etiqueta: "+ Gasto",
+            icono: Receipt,
+            color: "text-rose-600",
+            onClick: () => setAddGastoModalOpen(true),
+          },
+          {
+            etiqueta: "Balances",
+            icono: BarChart3,
+            color: "text-emerald-600",
+            onClick: () => router.push("/balances"),
+          },
+          {
+            etiqueta: "Reportes",
+            icono: FileSpreadsheet,
+            color: "text-violet-600",
+            title: "Consultar pedidos, envíos, clientes y gastos, y bajarlos a Excel",
+            onClick: () => router.push("/reportes"),
+          },
+        ]
+      : []),
+    ...(conBot
+      ? [
+          {
+            etiqueta: "Modelos",
+            icono: Cpu,
+            color: "text-indigo-600",
+            title: "Estado de los modelos LLM y uso de tokens",
+            onClick: () => router.push("/modelos"),
+          },
+        ]
+      : []),
+    ...(esAdmin
+      ? [
+          {
+            etiqueta: "Listas de Precios",
+            etiquetaCorta: "Precios",
+            icono: Tags,
+            color: "text-cyan-600",
+            onClick: () => setPriceListModalOpen(true),
+          },
+        ]
+      : []),
+    ...(puedeConfigurarEnvios && opcionesEnvio !== undefined
+      ? [
+          {
+            etiqueta: "Mensajeros",
+            icono: Truck,
+            color: "text-cyan-600",
+            onClick: () => setOpcionesEnvioOpen(true),
+          },
+        ]
+      : []),
+    // Perfil (y salir, más abajo): los dos roles. Sin logout, un dispositivo que
+    // quedó logueado como mensajero no se puede volver a usar.
+    {
+      etiqueta: "Mi perfil",
+      icono: UserRound,
+      color: "text-slate-700",
+      onClick: () => router.push("/perfil"),
+    },
+  ]
+
+  // En el menú lateral los chats son un renglón más que lleva al inbox completo
+  // (que ya está pensado para celular), en vez del desplegable de la barra.
+  const opcionesMenu: OpcionHeader[] = conBot
+    ? [
+        {
+          etiqueta: "Conversaciones",
+          icono: MessageCircle,
+          color: "text-cyan-600",
+          avisos: pendientes,
+          onClick: () => router.push("/conversaciones"),
+        },
+        ...opciones,
+      ]
+    : opciones
+
   return (
     <>
       <header className="shrink-0 bg-cyan-600 border-b-2 border-cyan-300 shadow-sm">
         <div className="px-4 sm:px-6 lg:px-8">
           <div className={`flex items-center justify-between gap-3 py-2${opcionesEnvio !== undefined ? " flex-wrap" : ""}`}>
+            {/* Pantalla vertical (celular): menú a la izquierda, logo a la derecha
+                y nada más. `vertical` está definida en globals.css. */}
+            <div className="hidden vertical:block">
+              <MenuLateral opciones={opcionesMenu} contadores={contadores} pendientes={conBot ? pendientes : 0} />
+            </div>
+
             {esRutaConVolver ? (
               <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                 <Logo size="sm" />
@@ -173,17 +263,22 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
               <div className="flex items-center gap-2">
                 <Logo size="sm" />
                 {/* En dos renglones hasta que sobre lugar: con los contadores y
-                    todos los botones, la barra no entra en una notebook. */}
-                <h1 className="w-min text-lg sm:text-xl font-bold text-slate-800 min-[1700px]:w-auto">
+                    todos los botones, la barra no entra en una notebook. En vertical
+                    solo está el logo y sobra. */}
+                <h1 className="w-min vertical:w-auto text-lg sm:text-xl font-bold text-slate-800 min-[1700px]:w-auto">
                   WAGY Helados
                 </h1>
               </div>
             )}
 
             {/* Contadores del período: solo el dashboard los pasa. */}
-            {contadores && <ContadoresHelado {...contadores} />}
+            {contadores && (
+              <div className="vertical:hidden">
+                <ContadoresHelado {...contadores} />
+              </div>
+            )}
 
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="flex items-center gap-2 vertical:hidden">
               {conBot && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -250,77 +345,25 @@ export function Header({ conversacionesIniciales = [], rol, contadores, opciones
                 </DropdownMenuContent>
               </DropdownMenu>
               )}
-              {esAdmin && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => setAddGastoModalOpen(true)}
-                    className="gap-2 bg-white text-rose-600 hover:bg-slate-100 font-medium"
-                  >
-                    <Receipt className="h-4 w-4" />
-                    <span className="hidden sm:inline">+ Gasto</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => router.push('/balances')}
-                    className="gap-2 bg-white text-emerald-600 hover:bg-slate-100 font-medium"
-                  >
-                    <BarChart3 className="h-4 w-4" />
-                    <span className="hidden sm:inline">Balances</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => router.push('/reportes')}
-                    className="gap-2 bg-white text-violet-600 hover:bg-slate-100 font-medium"
-                    title="Consultar pedidos, envíos, clientes y gastos, y bajarlos a Excel"
-                  >
-                    <FileSpreadsheet className="h-4 w-4" />
-                    <span className="hidden sm:inline">Reportes</span>
-                  </Button>
-                  {conBot && (
-                  <Button
-                    size="sm"
-                    onClick={() => router.push('/modelos')}
-                    className="gap-2 bg-white text-indigo-600 hover:bg-slate-100 font-medium"
-                    title="Estado de los modelos LLM y uso de tokens"
-                  >
-                    <Cpu className="h-4 w-4" />
-                    <span className="hidden sm:inline">Modelos</span>
-                  </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    onClick={() => setPriceListModalOpen(true)}
-                    className="gap-2 bg-white text-cyan-600 hover:bg-slate-100 font-medium"
-                  >
-                    <Tags className="h-4 w-4" />
-                    <span className="hidden min-[1700px]:inline">Listas de Precios</span>
-                    <span className="min-[1700px]:hidden">Precios</span>
-                  </Button>
-                </>
-              )}
-              {puedeConfigurarEnvios && opcionesEnvio !== undefined && (
+              {opciones.map(({ etiqueta, etiquetaCorta, icono: Icono, color, title, onClick }) => (
                 <Button
+                  key={etiqueta}
                   size="sm"
-                  onClick={() => setOpcionesEnvioOpen(true)}
-                  className="gap-2 bg-white text-cyan-600 hover:bg-slate-100 font-medium"
-                  aria-label="Mensajeros"
+                  onClick={onClick}
+                  className={`gap-2 bg-white ${color} hover:bg-slate-100 font-medium`}
+                  title={title}
                 >
-                  <Truck className="h-4 w-4" />
-                  <span className="hidden sm:inline">Mensajeros</span>
+                  <Icono className="h-4 w-4" />
+                  {etiquetaCorta ? (
+                    <>
+                      <span className="hidden min-[1700px]:inline">{etiqueta}</span>
+                      <span className="min-[1700px]:hidden">{etiquetaCorta}</span>
+                    </>
+                  ) : (
+                    etiqueta
+                  )}
                 </Button>
-              )}
-              {/* Perfil y salir: los dos roles. Sin logout, un dispositivo que
-                  quedó logueado como mensajero no se puede volver a usar. */}
-              <Button
-                size="sm"
-                onClick={() => router.push('/perfil')}
-                className="gap-2 bg-white text-slate-700 hover:bg-slate-100 font-medium"
-                title="Mi perfil"
-              >
-                <UserRound className="h-4 w-4" />
-                <span className="hidden sm:inline">Mi perfil</span>
-              </Button>
+              ))}
               {/* Form común contra un route handler, no un server action: ver el
                   comentario en app/auth/cerrar-sesion/route.ts. */}
               <form action="/auth/cerrar-sesion" method="post">
