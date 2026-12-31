@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { armarReporte, type GastoReporte, type PedidoReporte, type Reporte } from './reporte'
-import type { Agrupacion } from './consulta'
+import type { Reporte } from './base'
+import { conHistoria } from './clientes'
+import type { Agrupacion, ConsultaPeriodo, TipoDePeriodo } from './consulta'
+import { armarReporte as armar, type DatosReporte, type GastoReporte, type PedidoReporte, type PendienteReporte } from './reporte'
+
+const HOY = '2026-12-30'
+const armarReporte = <T extends TipoDePeriodo>(consulta: ConsultaPeriodo & { que: T }, datos: DatosReporte[T]) =>
+    armar(consulta, datos, HOY)
 
 let id = 0
 const pedido = (fecha: string, datos: Partial<PedidoReporte> = {}): PedidoReporte => ({
@@ -25,6 +31,12 @@ const gasto = (fecha: string, monto: number, concepto: string | null = null): Ga
     created_at: fecha,
     concepto,
     monto,
+})
+
+const pendiente = (fecha: string, datos: Partial<PendienteReporte> = {}): PendienteReporte => ({
+    ...pedido(fecha),
+    mensaje_enviado: true,
+    ...datos,
 })
 
 const DICIEMBRE = { desde: '2026-12-01', hasta: '2026-12-30' }
@@ -110,13 +122,13 @@ describe('agrupar', () => {
 })
 
 describe('clientes', () => {
-    const datos = [
+    const datos = conHistoria([
         pedido('2026-11-10T15:00:00Z', { telefono: '+54 9 3442 47-5112', direccion: 'Mitre 950' }),
         pedido('2026-12-10T15:00:00Z', { telefono: '475112', direccion: 'mitre  950 ' }),
         pedido('2026-12-12T15:00:00Z', { telefono: '3442 475112', direccion: 'Rivadavia 100' }),
         pedido('2026-12-11T15:00:00Z', { telefono: '611002', precio_total: 90000 }),
         pedido('2026-12-13T15:00:00Z', { telefono: 'buscaron' }),
-    ]
+    ], [])
     const rango = { desde: '2026-11-01', hasta: '2026-12-30' }
 
     it('junta las distintas formas de un mismo teléfono y ordena por lo que compraron', () => {
@@ -126,7 +138,7 @@ describe('clientes', () => {
             pedidos: 3,
             total: 30000,
             promedio: 10000,
-            primero: '2026-11-10',
+            cliente_desde: '2026-11-10',
             ultimo: '2026-12-12',
             direccion: 'mitre  950',
             direcciones: 2,
@@ -138,7 +150,7 @@ describe('clientes', () => {
         expect(total(r, 'Clientes')).toBe(2)
         expect(total(r, 'Total comprado')).toBe(120000)
         expect(total(r, 'Promedio por cliente')).toBe(60000)
-        expect(r.notas).toEqual([expect.stringMatching(/^1 pedido no tiene un teléfono válido/)])
+        expect(r.notas).toEqual([expect.stringMatching(/^1 pedido \(por \$10\.000\) no tiene un teléfono válido/)])
     })
 
     it('por mes cuenta cada cliente una vez por mes, y avisa que no suma el total', () => {
@@ -147,7 +159,7 @@ describe('clientes', () => {
             ['2026-12-01', 2, 3],
             ['2026-11-01', 1, 1],
         ])
-        expect(r.notas.at(-1)).toMatch(/cuenta en cada uno/)
+        expect(r.notas.at(-1)).toMatch(/cuenta en cada una/)
     })
 })
 
@@ -166,23 +178,83 @@ describe('gastos', () => {
     })
 })
 
+describe('pendientes', () => {
+    const datos = [
+        pendiente('2026-09-10T15:00:00Z', { precio_total: 5000 }),
+        pendiente('2026-12-02T01:00:00Z', { precio_total: 7000, mensaje_enviado: false }), // 1/12 22:00 AR
+        pendiente('2026-12-29T15:00:00Z', { precio_total: 9000 }),
+    ]
+
+    it('muestra los del período con su atraso, y avisa que hay más afuera', () => {
+        const r = armarReporte({ que: 'pendientes', agrupar: 'nada', ...DICIEMBRE }, datos)
+        expect(r.filas.map((f) => [f.entrega, f.atraso, f.mensaje])).toEqual([
+            ['2026-12-29', 1, 'Sí'],
+            ['2026-12-01', 29, 'No'],
+        ])
+        expect(total(r, 'Total')).toBe(16000)
+        expect(total(r, 'Con mensaje al repartidor')).toBe(1)
+        expect(r.notas).toEqual(['Hay 1 pedido más en esta situación fuera del período elegido.'])
+    })
+
+    it('si están todos en el período no hay nada que avisar', () => {
+        const r = armarReporte({ que: 'pendientes', agrupar: 'mes', desde: '2026-09-01', hasta: HOY }, datos)
+        expect(r.filas.map((f) => [f.desde, f.pedidos, f.mensaje, f.total])).toEqual([
+            ['2026-12-01', 2, 1, 16000],
+            ['2026-09-01', 1, 1, 5000],
+        ])
+        expect(r.notas).toEqual([])
+    })
+})
+
+describe('por día de la semana', () => {
+    it('promedia por los días que tuvieron pedidos, de domingo a sábado', () => {
+        const r = armarReporte({ que: 'pedidos', agrupar: 'dia_semana', ...DICIEMBRE }, [
+            pedido('2026-12-07T15:00:00Z'), // lunes
+            pedido('2026-12-07T16:00:00Z'),
+            pedido('2026-12-15T01:00:00Z'), // lunes 14 a las 22:00 AR, martes en UTC
+            pedido('2026-12-06T15:00:00Z', { cantidad_agua: 100, cantidad_crema: 0 }), // domingo
+        ])
+        expect(r.columnas.slice(0, 4).map((c) => c.titulo)).toEqual([
+            'Día',
+            'Días contados',
+            'Pedidos por día',
+            'Helados por día',
+        ])
+        expect(r.filas.map((f) => [f.dia, f.dias, f.pedidos_dia, f.helados_dia, f.pedidos])).toEqual([
+            ['Domingo', 1, 1, 100, 1],
+            ['Lunes', 2, 1.5, 45, 3],
+        ])
+    })
+})
+
+const TIPOS = ['pedidos', 'envios', 'clientes', 'gastos', 'pendientes'] as const
+
 describe('sin datos', () => {
-    it.each(['pedidos', 'envios', 'clientes', 'gastos'] as const)('%s: ceros y promedio vacío, no NaN', (que) => {
-        for (const agrupar of ['nada', 'mes'] as const) {
+    it.each(TIPOS)('%s: ceros y promedios vacíos, no NaN', (que) => {
+        for (const agrupar of ['nada', 'mes', 'dia_semana'] as const) {
             const r = armarReporte({ que, agrupar, ...DICIEMBRE }, [])
             expect(r.filas).toEqual([])
             expect(r.totales[0].valor).toBe(0)
-            expect(r.totales[2].valor).toBeNull()
+            expect(r.totales[2].valor).toBe(que === 'pendientes' ? 0 : null)
         }
     })
 })
 
 describe('columnas', () => {
-    it.each(['pedidos', 'envios', 'clientes', 'gastos'] as const)('%s: cada columna tiene su dato en la fila', (que) => {
-        const datos = que === 'gastos' ? [gasto('2026-12-10T15:00:00Z', 1)] : [pedido('2026-12-10T15:00:00Z')]
-        for (const agrupar of ['nada', 'dia', 'semana', 'mes'] as const) {
-            const r = armarReporte({ que, agrupar, ...DICIEMBRE }, datos as never)
-            expect(Object.keys(r.filas[0]).sort()).toEqual(r.columnas.map((c) => c.clave).sort())
+    const DATOS: { [T in TipoDePeriodo]: DatosReporte[T] } = {
+        pedidos: [pedido('2026-12-10T15:00:00Z')],
+        envios: [pedido('2026-12-10T15:00:00Z')],
+        clientes: conHistoria([pedido('2026-12-10T15:00:00Z')], []),
+        gastos: [gasto('2026-12-10T15:00:00Z', 1)],
+        pendientes: [pendiente('2026-12-10T15:00:00Z')],
+    }
+
+    it.each(TIPOS)('%s: cada columna tiene su dato en la fila', (que) => {
+        for (const agrupar of ['nada', 'dia', 'semana', 'mes', 'dia_semana'] as const) {
+            const r = armarReporte({ que, agrupar, ...DICIEMBRE }, DATOS[que])
+            const claves = Object.keys(r.filas[0])
+            for (const { clave } of r.columnas) expect(claves).toContain(clave)
+            expect(new Set(r.columnas.map((c) => c.clave)).size).toBe(r.columnas.length)
         }
     })
 })

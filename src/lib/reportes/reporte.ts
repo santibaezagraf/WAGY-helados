@@ -2,50 +2,28 @@
  * Arma los reportes de /reportes a partir de las filas de la base. Puro: la
  * lectura vive en datos.ts.
  *
- * La pantalla y el Excel dibujan el MISMO `Reporte`, así que no pueden mostrar
- * números distintos.
- *
- * PARA SUMAR UN REPORTE: agregar su id a TIPOS_REPORTE (consulta.ts), su
- * `Definicion` acá y su lectura en datos.ts. La pantalla y el Excel no se tocan,
- * porque se arman a partir de las columnas.
+ * PARA SUMAR UN REPORTE: agregar su id a TIPOS_DE_PERIODO (consulta.ts), su
+ * `Definicion` acá, sus textos en textos.ts y su lectura en datos.ts. La tabla y
+ * el Excel no se tocan, porque se arman a partir de las columnas.
  */
 
-import type { Agrupacion, ConsultaReporte, TipoReporte } from './consulta'
+import {
+    agruparPor,
+    col,
+    diaAR,
+    diasEntre,
+    masReciente,
+    promedio,
+    sumar,
+    type Columna,
+    type Definicion,
+    type Fila,
+    type Reporte,
+} from './base'
+import { CLIENTES, type PedidoDeCliente } from './clientes'
+import type { Agrupacion, ConsultaPeriodo, TipoDePeriodo } from './consulta'
 import { unificarTelefono } from './telefono'
-import { fechaISOAR, inicioMesAR, inicioSemanaAR, instanteAR } from '@/lib/zona-horaria'
-
-/** 'codigo' es un número que identifica (el de pedido): va sin punto de miles. */
-export type TipoValor = 'texto' | 'codigo' | 'entero' | 'dinero' | 'fecha' | 'mes'
-
-/** Columnas que se alinean a la derecha. */
-export const esNumero = (tipo: TipoValor) => tipo === 'codigo' || tipo === 'entero' || tipo === 'dinero'
-
-export type Columna = {
-    clave: string
-    titulo: string
-    /** Las fechas viajan como `YYYY-MM-DD` (día AR); un 'mes', como su día 1. */
-    tipo: TipoValor
-    /** Ancho en el Excel, en caracteres. */
-    ancho: number
-}
-
-export type Fila = Record<string, string | number | null>
-
-export type Total = {
-    titulo: string
-    /** null = no se puede calcular (promedio de cero elementos). */
-    valor: number | null
-    tipo: 'entero' | 'dinero'
-    detalle?: string
-}
-
-export type Reporte = {
-    columnas: Columna[]
-    filas: Fila[]
-    totales: Total[]
-    /** Aclaraciones sobre qué quedó afuera de los números. */
-    notas: string[]
-}
+import { fechaISOAR, inicioMesAR, inicioSemanaAR, instanteAR, partesAR } from '@/lib/zona-horaria'
 
 export type PedidoReporte = {
     id: number
@@ -70,36 +48,16 @@ export type GastoReporte = {
     monto: number
 }
 
-/** Lo que necesita cada reporte. Pedidos, envíos y clientes salen de los mismos pedidos. */
+export type PendienteReporte = PedidoReporte & { mensaje_enviado: boolean }
+
+/** Las filas que necesita cada reporte. */
 export type DatosReporte = {
     pedidos: PedidoReporte[]
     envios: PedidoReporte[]
-    clientes: PedidoReporte[]
+    clientes: PedidoDeCliente[]
     gastos: GastoReporte[]
+    pendientes: PendienteReporte[]
 }
-
-type Definicion<T> = {
-    /** Qué entra en el reporte, y qué hay que avisar de lo que queda afuera. */
-    seleccionar?: (datos: T[]) => { items: T[]; notas: string[] }
-    fecha: (item: T) => string
-    totales: (items: T[]) => Total[]
-    /** Sin agrupar. */
-    detalle: { columnas: Columna[]; filas: (items: T[]) => Fila[] }
-    /** Agrupado por período: una fila por grupo (la columna del período se agrega sola). */
-    grupo: { columnas: Columna[]; fila: (items: T[]) => Fila; notas?: string[] }
-}
-
-const sumar = <T>(items: T[], valor: (item: T) => number | null) =>
-    items.reduce((total, item) => total + (valor(item) ?? 0), 0)
-
-const promedio = (total: number, cantidad: number) => (cantidad === 0 ? null : total / cantidad)
-
-const diaAR = (iso: string) => fechaISOAR(new Date(iso))
-
-const col = (clave: string, titulo: string, tipo: TipoValor, ancho = 14): Columna => ({ clave, titulo, tipo, ancho })
-
-const masReciente = (a: { fecha: string; id: number }, b: { fecha: string; id: number }) =>
-    b.fecha.localeCompare(a.fecha) || b.id - a.id
 
 // ─── Pedidos ────────────────────────────────────────────────────────────────
 
@@ -175,6 +133,14 @@ const PEDIDOS: Definicion<PedidoReporte> = {
             }
         },
     },
+    porDia: [
+        { clave: 'pedidos_dia', titulo: 'Pedidos por día', valor: (pedidos) => pedidos.length },
+        {
+            clave: 'helados_dia',
+            titulo: 'Helados por día',
+            valor: (pedidos) => sumar(pedidos, (p) => p.cantidad_agua + p.cantidad_crema),
+        },
+    ],
 }
 
 // ─── Envíos ─────────────────────────────────────────────────────────────────
@@ -236,109 +202,7 @@ const ENVIOS: Definicion<PedidoReporte> = {
             return { envios: envios.length, costo, promedio: promedio(costo, envios.length) }
         },
     },
-}
-
-// ─── Clientes ───────────────────────────────────────────────────────────────
-
-function agruparPor<T>(items: T[], clave: (item: T) => string): Map<string, T[]> {
-    const grupos = new Map<string, T[]>()
-    for (const item of items) {
-        const k = clave(item)
-        const grupo = grupos.get(k)
-        if (grupo) grupo.push(item)
-        else grupos.set(k, [item])
-    }
-    return grupos
-}
-
-/** Solo se usa con pedidos que ya pasaron `seleccionar`: el teléfono es válido. */
-const porCliente = (pedidos: PedidoReporte[]) => agruparPor(pedidos, (p) => unificarTelefono(p.telefono)!)
-
-/** La dirección que más se repite (en empate, la más reciente) y cuántas distintas hay. */
-function direcciones(pedidos: PedidoReporte[]): { masUsada: string | null; distintas: number } {
-    const grupos = agruparPor(
-        pedidos.filter((p) => p.direccion.trim() !== ''),
-        (p) => p.direccion.trim().toLowerCase().replace(/\s+/g, ' '),
-    )
-    // `pedidos` viene del más nuevo al más viejo: con `>` estricto, el empate lo
-    // gana la que se usó último, y [0] es la forma en que se cargó la última vez.
-    let mejor: PedidoReporte[] = []
-    for (const grupo of grupos.values()) if (grupo.length > mejor.length) mejor = grupo
-    return { masUsada: mejor[0]?.direccion.trim() ?? null, distintas: grupos.size }
-}
-
-const CLIENTES: Definicion<PedidoReporte> = {
-    seleccionar: (pedidos) => {
-        const items = pedidos.filter((p) => unificarTelefono(p.telefono) !== null)
-        const afuera = pedidos.length - items.length
-        const notas =
-            afuera === 0
-                ? []
-                : [
-                      afuera === 1
-                          ? '1 pedido no tiene un teléfono válido y no se puede asignar a un cliente: queda afuera.'
-                          : `${afuera} pedidos no tienen un teléfono válido y no se pueden asignar a un cliente: quedan afuera.`,
-                  ]
-        return { items, notas }
-    },
-    fecha: (p) => p.fecha_entrega,
-    totales: (pedidos) => {
-        const clientes = porCliente(pedidos).size
-        const total = sumar(pedidos, (p) => p.precio_total)
-        return [
-            { titulo: 'Clientes', valor: clientes, tipo: 'entero' },
-            { titulo: 'Total comprado', valor: total, tipo: 'dinero' },
-            { titulo: 'Promedio por cliente', valor: promedio(total, clientes), tipo: 'dinero' },
-        ]
-    },
-    detalle: {
-        columnas: [
-            col('telefono', 'Teléfono', 'texto', 14),
-            col('pedidos', 'Pedidos', 'entero', 11),
-            col('agua', 'Agua', 'entero', 9),
-            col('crema', 'Crema', 'entero', 9),
-            col('total', 'Total comprado', 'dinero', 17),
-            col('promedio', 'Promedio por pedido', 'dinero', 21),
-            col('primero', 'Primer pedido', 'fecha', 15),
-            col('ultimo', 'Último pedido', 'fecha', 15),
-            col('direccion', 'Dirección más usada', 'texto', 32),
-            col('direcciones', 'Direcciones distintas', 'entero', 21),
-        ],
-        filas: (pedidos) =>
-            [...porCliente(pedidos)]
-                .map(([telefono, suyos]) => {
-                    const total = sumar(suyos, (p) => p.precio_total)
-                    const { masUsada, distintas } = direcciones(suyos)
-                    return {
-                        telefono,
-                        pedidos: suyos.length,
-                        agua: sumar(suyos, (p) => p.cantidad_agua),
-                        crema: sumar(suyos, (p) => p.cantidad_crema),
-                        total,
-                        promedio: promedio(total, suyos.length),
-                        // Del más nuevo al más viejo (ver armarReporte).
-                        primero: diaAR(suyos[suyos.length - 1].fecha_entrega),
-                        ultimo: diaAR(suyos[0].fecha_entrega),
-                        direccion: masUsada,
-                        direcciones: distintas,
-                    }
-                })
-                .sort((a, b) => b.total - a.total || b.pedidos - a.pedidos),
-    },
-    grupo: {
-        columnas: [
-            col('clientes', 'Clientes', 'entero', 11),
-            col('pedidos', 'Pedidos', 'entero', 11),
-            col('total', 'Total comprado', 'dinero', 17),
-            col('promedio', 'Promedio por cliente', 'dinero', 21),
-        ],
-        fila: (pedidos) => {
-            const clientes = porCliente(pedidos).size
-            const total = sumar(pedidos, (p) => p.precio_total)
-            return { clientes, pedidos: pedidos.length, total, promedio: promedio(total, clientes) }
-        },
-        notas: ['Un cliente que compró en más de un período cuenta en cada uno, así que la columna Clientes puede sumar más que el total.'],
-    },
+    porDia: [{ clave: 'envios_dia', titulo: 'Envíos por día', valor: (envios) => envios.length }],
 }
 
 // ─── Gastos ─────────────────────────────────────────────────────────────────
@@ -372,18 +236,104 @@ const GASTOS: Definicion<GastoReporte> = {
             return { gastos: gastos.length, total, promedio: promedio(total, gastos.length) }
         },
     },
+    porDia: [{ clave: 'gastos_dia', titulo: 'Gastos por día', valor: (gastos) => gastos.length }],
 }
 
-const DEFINICIONES: { [T in TipoReporte]: Definicion<DatosReporte[T][number]> } = {
+// ─── Quedaron pendientes ────────────────────────────────────────────────────
+
+/**
+ * Pedidos con la entrega ya pasada que siguen en 'pendiente': si se entregaron y
+ * nadie los marcó, esa plata falta en Balances y en los demás reportes.
+ */
+const PENDIENTES: Definicion<PendienteReporte> = {
+    // Llegan todos, de cualquier fecha: lo que se olvidó hace meses no aparece en el
+    // período que uno está mirando, y sin el aviso nadie iría a buscarlo.
+    seleccionar: (pedidos, { consulta }) => {
+        const items = pedidos.filter((p) => {
+            const dia = diaAR(p.fecha_entrega)
+            return dia >= consulta.desde && dia <= consulta.hasta
+        })
+        const afuera = pedidos.length - items.length
+        const notas =
+            afuera === 0
+                ? []
+                : [
+                      afuera === 1
+                          ? 'Hay 1 pedido más en esta situación fuera del período elegido.'
+                          : `Hay ${afuera} pedidos más en esta situación fuera del período elegido.`,
+                  ]
+        return { items, notas }
+    },
+    fecha: (p) => p.fecha_entrega,
+    totales: (pedidos) => [
+        { titulo: 'Pedidos', valor: pedidos.length, tipo: 'entero' },
+        { titulo: 'Total', valor: sumar(pedidos, (p) => p.precio_total), tipo: 'dinero' },
+        {
+            titulo: 'Con mensaje al repartidor',
+            valor: pedidos.filter((p) => p.mensaje_enviado).length,
+            tipo: 'entero',
+            detalle: 'Lo más probable es que hayan salido y nadie los marcara',
+        },
+    ],
+    detalle: {
+        columnas: [
+            col('id', 'Pedido', 'codigo', 9),
+            col('entrega', 'Entrega', 'fecha', 12),
+            col('atraso', 'Días de atraso', 'entero', 16),
+            col('mensaje', 'Mensaje al repartidor', 'texto', 23),
+            col('telefono', 'Teléfono', 'texto', 14),
+            col('direccion', 'Dirección', 'texto', 32),
+            col('aclaracion', 'Aclaración', 'texto', 28),
+            col('agua', 'Agua', 'entero', 9),
+            col('crema', 'Crema', 'entero', 9),
+            col('total', 'Total', 'dinero', 13),
+            col('pago', 'Pago', 'texto', 14),
+            col('cobrado', 'Cobrado', 'texto', 11),
+            col('cargado_por', 'Cargado por', 'texto', 14),
+        ],
+        filas: (pedidos, { hoy }) =>
+            pedidos.map((p) => ({
+                id: p.id,
+                entrega: diaAR(p.fecha_entrega),
+                atraso: diasEntre(diaAR(p.fecha_entrega), hoy),
+                mensaje: p.mensaje_enviado ? 'Sí' : 'No',
+                telefono: unificarTelefono(p.telefono) ?? p.telefono,
+                direccion: p.direccion,
+                aclaracion: p.aclaracion,
+                agua: p.cantidad_agua,
+                crema: p.cantidad_crema,
+                total: p.precio_total ?? 0,
+                pago: METODOS_PAGO[p.metodo_pago] ?? p.metodo_pago,
+                cobrado: p.pagado ? 'Sí' : 'No',
+                cargado_por: p.creado_por_nombre,
+            })),
+    },
+    grupo: {
+        columnas: [
+            col('pedidos', 'Pedidos', 'entero', 11),
+            col('mensaje', 'Con mensaje al repartidor', 'entero', 27),
+            col('total', 'Total', 'dinero', 16),
+        ],
+        fila: (pedidos) => ({
+            pedidos: pedidos.length,
+            mensaje: pedidos.filter((p) => p.mensaje_enviado).length,
+            total: sumar(pedidos, (p) => p.precio_total),
+        }),
+    },
+    porDia: [{ clave: 'pedidos_dia', titulo: 'Pedidos por día', valor: (pedidos) => pedidos.length }],
+}
+
+const DEFINICIONES: { [T in TipoDePeriodo]: Definicion<DatosReporte[T][number]> } = {
     pedidos: PEDIDOS,
     envios: ENVIOS,
     clientes: CLIENTES,
     gastos: GASTOS,
+    pendientes: PENDIENTES,
 }
 
 // ─── Armado ─────────────────────────────────────────────────────────────────
 
-type Periodo = Exclude<Agrupacion, 'nada'>
+type Periodo = Exclude<Agrupacion, 'nada' | 'dia_semana'>
 
 /** Primer día (AR) del período al que pertenece un instante. La semana abre el domingo, como en todo el sistema. */
 function inicioDePeriodo(iso: string, agrupar: Periodo): string {
@@ -404,19 +354,67 @@ const COLUMNAS_PERIODO: Record<Periodo, Columna[]> = {
  * se pidió desde el martes 1/12, la primera fila dice "1/12 al 5/12" y no "29/11",
  * porque los pedidos del 29 y el 30 no están contados.
  */
-function filaDePeriodo(inicio: string, { agrupar, desde, hasta }: ConsultaReporte): Fila {
+function filaDePeriodo(inicio: string, agrupar: Periodo, { desde, hasta }: ConsultaPeriodo): Fila {
     if (agrupar !== 'semana') return { desde: inicio }
     const [anio, mes, dia] = inicio.split('-').map(Number)
     const fin = fechaISOAR(instanteAR(anio, mes, dia + 6))
     return { desde: inicio < desde ? desde : inicio, hasta: fin > hasta ? hasta : fin }
 }
 
-export function armarReporte<T extends TipoReporte>(
-    consulta: ConsultaReporte & { que: T },
+const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+
+type Tabla = { columnas: Columna[]; filas: Fila[]; notas: string[] }
+
+/**
+ * Una fila por día de la semana. El promedio divide por los días que tuvieron
+ * datos: un feriado o un sábado cerrado no lo baja.
+ */
+function porDiaDeSemana<T>({ fecha, grupo, porDia }: Definicion<T>, items: T[]): Tabla {
+    const grupos = agruparPor(items, (item) => String(partesAR(new Date(fecha(item))).diaSemana))
+    return {
+        columnas: [
+            col('dia', 'Día', 'texto', 12),
+            col('dias', 'Días contados', 'entero', 15),
+            ...porDia.map((p) => col(p.clave, p.titulo, 'decimal', 17)),
+            ...grupo.columnas,
+        ],
+        filas: DIAS_SEMANA.flatMap((dia, i) => {
+            const suyos = grupos.get(String(i))
+            if (!suyos) return []
+            const dias = new Set(suyos.map((item) => diaAR(fecha(item)))).size
+            return {
+                dia,
+                dias,
+                ...Object.fromEntries(porDia.map((p) => [p.clave, p.valor(suyos) / dias])),
+                ...grupo.fila(suyos),
+            }
+        }),
+        notas: ['El promedio por día divide por los días que tuvieron algo cargado: los días cerrados no lo bajan.'],
+    }
+}
+
+function porPeriodo<T>({ fecha, grupo }: Definicion<T>, items: T[], agrupar: Periodo, consulta: ConsultaPeriodo): Tabla {
+    const grupos = agruparPor(items, (item) => inicioDePeriodo(fecha(item), agrupar))
+    return {
+        columnas: [...COLUMNAS_PERIODO[agrupar], ...grupo.columnas],
+        // `items` va del más nuevo al más viejo, y el Map conserva ese orden.
+        filas: [...grupos].map(([inicio, suyos]) => ({
+            ...filaDePeriodo(inicio, agrupar, consulta),
+            ...grupo.fila(suyos),
+        })),
+        notas: [],
+    }
+}
+
+export function armarReporte<T extends TipoDePeriodo>(
+    consulta: ConsultaPeriodo & { que: T },
     datos: DatosReporte[T],
+    hoy: string,
 ): Reporte {
-    const definicion = DEFINICIONES[consulta.que] as unknown as Definicion<DatosReporte[T][number]>
-    const { items, notas } = definicion.seleccionar?.(datos) ?? { items: datos as DatosReporte[T][number][], notas: [] }
+    type Item = DatosReporte[T][number]
+    const definicion = DEFINICIONES[consulta.que] as unknown as Definicion<Item>
+    const contexto = { consulta, hoy }
+    const { items, notas } = definicion.seleccionar?.(datos, contexto) ?? { items: datos as Item[], notas: [] }
 
     const ordenados = items
         .map((item) => ({ item, fecha: definicion.fecha(item), id: item.id }))
@@ -424,22 +422,21 @@ export function armarReporte<T extends TipoReporte>(
         .map(({ item }) => item)
 
     const totales = definicion.totales(ordenados)
+    const { agrupar } = consulta
 
-    if (consulta.agrupar === 'nada') {
+    if (agrupar === 'nada') {
         const { columnas, filas } = definicion.detalle
-        return { columnas, filas: filas(ordenados), totales, notas }
+        return { columnas, filas: filas(ordenados, contexto), totales, notas }
     }
 
-    const periodo = consulta.agrupar
-    const grupos = agruparPor(ordenados, (item) => inicioDePeriodo(definicion.fecha(item), periodo))
+    const tabla =
+        agrupar === 'dia_semana'
+            ? porDiaDeSemana(definicion, ordenados)
+            : porPeriodo(definicion, ordenados, agrupar, consulta)
     return {
-        columnas: [...COLUMNAS_PERIODO[periodo], ...definicion.grupo.columnas],
-        // `ordenados` va del más nuevo al más viejo, y el Map conserva ese orden.
-        filas: [...grupos].map(([inicio, suyos]) => ({
-            ...filaDePeriodo(inicio, consulta),
-            ...definicion.grupo.fila(suyos),
-        })),
+        columnas: tabla.columnas,
+        filas: tabla.filas,
         totales,
-        notas: [...notas, ...(definicion.grupo.notas ?? [])],
+        notas: [...notas, ...tabla.notas, ...(definicion.grupo.notas ?? [])],
     }
 }

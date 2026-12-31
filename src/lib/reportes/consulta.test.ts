@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { consultaAParams, leerConsulta, nombreArchivo, rangoDeConsulta, type ConsultaReporte } from './consulta'
+import {
+    consultaAParams,
+    leerConsulta,
+    nombreArchivo,
+    rangoDeConsulta,
+    type ConsultaInactivos,
+    type ConsultaPeriodo,
+} from './consulta'
 
-const VALIDA: ConsultaReporte = { que: 'envios', agrupar: 'mes', desde: '2026-12-01', hasta: '2026-12-30' }
+const VALIDA: ConsultaPeriodo = { que: 'envios', agrupar: 'mes', desde: '2026-12-01', hasta: '2026-12-30' }
+const INACTIVOS: ConsultaInactivos = { que: 'inactivos', minPedidos: 3, minDias: 30 }
 
 describe('leerConsulta', () => {
     it('acepta una consulta válida, también de un solo día', () => {
@@ -9,8 +17,8 @@ describe('leerConsulta', () => {
         expect(leerConsulta({ ...VALIDA, hasta: '2026-12-01' })).not.toBeNull()
     })
 
-    it('ida y vuelta por la query string', () => {
-        expect(leerConsulta(Object.fromEntries(new URLSearchParams(consultaAParams(VALIDA))))).toEqual(VALIDA)
+    it.each([VALIDA, INACTIVOS])('ida y vuelta por la query string: $que', (consulta) => {
+        expect(leerConsulta(Object.fromEntries(new URLSearchParams(consultaAParams(consulta))))).toEqual(consulta)
     })
 
     it.each([
@@ -21,6 +29,9 @@ describe('leerConsulta', () => {
         ['rango al revés', { ...VALIDA, desde: '2026-12-31' }],
         ['falta un campo', { que: 'envios', agrupar: 'mes', desde: '2026-12-01' }],
         ['no es texto', { ...VALIDA, desde: 20261201 }],
+        ['inactivos con un mínimo fuera de la lista', { ...INACTIVOS, minPedidos: 0 }],
+        ['inactivos sin los días', { que: 'inactivos', minPedidos: 3 }],
+        ['inactivos con texto de más', { ...INACTIVOS, minDias: '30 or 1=1' }],
         ['null', null],
         ['texto suelto', 'envios'],
     ])('rechaza: %s', (_, crudo) => {
@@ -45,5 +56,6 @@ describe('nombreArchivo', () => {
     it('dice qué es y de cuándo', () => {
         expect(nombreArchivo(VALIDA)).toBe('wagy-envios-por-mes-2026-12-01-a-2026-12-30.xlsx')
         expect(nombreArchivo({ ...VALIDA, agrupar: 'nada', hasta: '2026-12-01' })).toBe('wagy-envios-2026-12-01.xlsx')
+        expect(nombreArchivo(INACTIVOS)).toBe('wagy-inactivos-3-pedidos-30-dias.xlsx')
     })
 })
